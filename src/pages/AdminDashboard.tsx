@@ -102,6 +102,14 @@ const AdminDashboard = () => {
   const [viewingLedger, setViewingLedger] = useState<ClientProjectFinancial | null>(null);
   const [showScynexModal, setShowScynexModal] = useState(false);
   
+  // Scynex company account calculations (accessible throughout component and in modals)
+  const allScynexProjects = clientProjects.filter(p => (p.paymentMode || '').toLowerCase().includes('scynex'));
+  const scynexAccountTotal = allScynexProjects.reduce((sum, p) => {
+    return sum + (Number(p.advanceReceived) || 0) + (Number(p.balancePaymentReceived) || 0);
+  }, 0);
+  const totalScynexAgreed = allScynexProjects.reduce((sum, p) => sum + (Number(p.agreedAmount) || 0), 0);
+  const totalScynexBalance = allScynexProjects.reduce((sum, p) => sum + (Number(p.balanceToBeReceived) || 0), 0);
+  
   // Excel form states
   const [ledgerDate, setLedgerDate] = useState(new Date().toISOString().split('T')[0]);
   const [ledgerClientName, setLedgerClientName] = useState('');
@@ -1841,14 +1849,6 @@ const AdminDashboard = () => {
 
                 const totalBalanceDue = totalReceivables - totalCollected;
 
-                // Scynex company account metrics
-                const allScynexProjects = clientProjects.filter(p => (p.paymentMode || '').toLowerCase().includes('scynex'));
-                const scynexAccountTotal = allScynexProjects.reduce((sum, p) => {
-                  return sum + (Number(p.advanceReceived) || 0) + (Number(p.balancePaymentReceived) || 0);
-                }, 0);
-                const totalScynexAgreed = allScynexProjects.reduce((sum, p) => sum + (Number(p.agreedAmount) || 0), 0);
-                const totalScynexBalance = allScynexProjects.reduce((sum, p) => sum + (Number(p.balanceToBeReceived) || 0), 0);
-
                 const todayStr = new Date().toISOString().split('T')[0];
                 const filteredLedgerIncome = clientProjects.reduce((sum, p) => {
                   let match = true;
@@ -1888,10 +1888,10 @@ const AdminDashboard = () => {
 
                 const filteredExpenses = expenses.filter(e => {
                   const s = searchTerm.toLowerCase();
-                  const matchSearch = e.description.toLowerCase().includes(s) || 
-                                      e.note.toLowerCase().includes(s) ||
-                                      e.date.toLowerCase().includes(s) ||
-                                      String(e.amount).includes(s);
+                  const matchSearch = (e.description || '').toLowerCase().includes(s) || 
+                                      (e.note || '').toLowerCase().includes(s) ||
+                                      (e.date || '').toLowerCase().includes(s) ||
+                                      String(e.amount || '').includes(s);
                   if (expenseStartDateFilter && e.date < expenseStartDateFilter) return false;
                   if (expenseEndDateFilter && e.date > expenseEndDateFilter) return false;
                   return matchSearch;
@@ -2228,13 +2228,13 @@ const AdminDashboard = () => {
                                               setInvoiceClientEmail(p.clientEmail || '');
                                               setInvoiceClientAddress('');
                                               setInvoiceDate(p.date || new Date().toISOString().split('T')[0]);
-                                              setInvoiceDueDate(p.expectedClosureDate || '');
+                                              setInvoiceProjectName(p.requirement || '');
+                                              setInvoiceTotalAmount(String(p.agreedAmount || '0'));
                                               setInvoiceItems([
                                                 {
                                                   id: Math.random().toString(36).substring(2, 9),
                                                   description: `${p.requirement || 'Website Development'}`,
-                                                  quantity: 1,
-                                                  rate: p.agreedAmount
+                                                  amount: Number(p.agreedAmount) || 0
                                                 }
                                               ]);
                                               const totalPaid = (p.advanceReceived || 0) + (p.balancePaymentReceived || 0);
