@@ -35,7 +35,8 @@ import {
   Eye,
   Download,
   GraduationCap,
-  FileText
+  FileText,
+  Building2
 } from 'lucide-react';
 
 export interface Inquiry {
@@ -99,6 +100,7 @@ const AdminDashboard = () => {
   const [editingProject, setEditingProject] = useState<ClientProjectFinancial | null>(null);
   const [showViewLedgerModal, setShowViewLedgerModal] = useState(false);
   const [viewingLedger, setViewingLedger] = useState<ClientProjectFinancial | null>(null);
+  const [showScynexModal, setShowScynexModal] = useState(false);
   
   // Excel form states
   const [ledgerDate, setLedgerDate] = useState(new Date().toISOString().split('T')[0]);
@@ -121,14 +123,19 @@ const AdminDashboard = () => {
   const [ledgerReviewPosted, setLedgerReviewPosted] = useState<'Yes' | 'No'>('No');
   const [ledgerUpsellingPossibility, setLedgerUpsellingPossibility] = useState('');
   const [ledgerNextFollowUpDate, setLedgerNextFollowUpDate] = useState('');
-  const [ledgerPaymentMode, setLedgerPaymentMode] = useState<'cheque' | 'cash' | 'UPI'>('UPI');
+  const [ledgerPaymentMode, setLedgerPaymentMode] = useState<string>('UPI');
 
   // Expenses operations
   const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
+  const [showEditExpenseModal, setShowEditExpenseModal] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [expenseDescription, setExpenseDescription] = useState('');
   const [expenseAmount, setExpenseAmount] = useState('');
   const [expenseDate, setExpenseDate] = useState(new Date().toISOString().split('T')[0]);
   const [expenseNote, setExpenseNote] = useState('');
+  const [editExpenseNote, setEditExpenseNote] = useState('');
+  const [editExpenseAmount, setEditExpenseAmount] = useState('');
+  const [editExpenseDate, setEditExpenseDate] = useState(new Date().toISOString().split('T')[0]);
 
   // Invoice generator state
   const [invoiceCompanyName, setInvoiceCompanyName] = useState('');
@@ -655,12 +662,12 @@ const AdminDashboard = () => {
 
   const handleAddExpense = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!expenseDescription || !expenseAmount) return;
+    if (!expenseNote || !expenseAmount) return;
     setActionLoading(true);
     try {
       const amount = Number(expenseAmount);
       const newExp = await portfolioService.addExpense({
-        description: expenseDescription,
+        description: expenseNote,
         amount,
         date: expenseDate || new Date().toISOString().split('T')[0],
         note: expenseNote
@@ -676,6 +683,39 @@ const AdminDashboard = () => {
       setTimeout(() => setSuccess(''), 3000);
     } catch (err: any) {
       alert('Error adding expense: ' + err.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleOpenEditExpenseModal = (exp: Expense) => {
+    setEditingExpense(exp);
+    setEditExpenseNote(exp.note || exp.description || '');
+    setEditExpenseAmount(String(exp.amount));
+    setEditExpenseDate(exp.date || new Date().toISOString().split('T')[0]);
+    setShowEditExpenseModal(true);
+  };
+
+  const handleUpdateExpense = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingExpense || !editingExpense.id || !editExpenseNote || !editExpenseAmount) return;
+    setActionLoading(true);
+    try {
+      const amount = Number(editExpenseAmount);
+      const updatedData = {
+        description: editExpenseNote,
+        note: editExpenseNote,
+        amount,
+        date: editExpenseDate || new Date().toISOString().split('T')[0]
+      };
+      await portfolioService.updateExpense(editingExpense.id, updatedData);
+      setExpenses(expenses.map(exp => exp.id === editingExpense.id ? { ...exp, ...updatedData } : exp));
+      setShowEditExpenseModal(false);
+      setEditingExpense(null);
+      setSuccess('Expense updated successfully!');
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err: any) {
+      alert('Error updating expense: ' + err.message);
     } finally {
       setActionLoading(false);
     }
@@ -1801,6 +1841,14 @@ const AdminDashboard = () => {
 
                 const totalBalanceDue = totalReceivables - totalCollected;
 
+                // Scynex company account metrics
+                const allScynexProjects = clientProjects.filter(p => (p.paymentMode || '').toLowerCase().includes('scynex'));
+                const scynexAccountTotal = allScynexProjects.reduce((sum, p) => {
+                  return sum + (Number(p.advanceReceived) || 0) + (Number(p.balancePaymentReceived) || 0);
+                }, 0);
+                const totalScynexAgreed = allScynexProjects.reduce((sum, p) => sum + (Number(p.agreedAmount) || 0), 0);
+                const totalScynexBalance = allScynexProjects.reduce((sum, p) => sum + (Number(p.balanceToBeReceived) || 0), 0);
+
                 const todayStr = new Date().toISOString().split('T')[0];
                 const filteredLedgerIncome = clientProjects.reduce((sum, p) => {
                   let match = true;
@@ -1890,7 +1938,7 @@ const AdminDashboard = () => {
                     {accountSubTab === 'ledger' && (
                       <div className="flex flex-col gap-6 no-print">
                         {/* Financial Ledger Summary Cards */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                           <div className="bg-white border border-ink/5 p-5 rounded-sm shadow-sm flex flex-col gap-1">
                             <span className="text-[9px] uppercase tracking-widest text-ink/40 font-bold">Total Receivables</span>
                             <span className="text-xl font-serif text-ink/80 font-semibold">₹{totalReceivables.toLocaleString('en-IN')}</span>
@@ -1907,6 +1955,26 @@ const AdminDashboard = () => {
                             <span className="text-[9px] uppercase tracking-widest text-ink/40 font-bold">Balance Due</span>
                             <span className="text-xl font-serif text-maroon font-semibold">₹{totalBalanceDue.toLocaleString('en-IN')}</span>
                             <span className="text-[9px] text-ink/40 italic">Outstanding amount to collect</span>
+                          </div>
+
+                          <div 
+                            onClick={() => setShowScynexModal(true)}
+                            className="bg-white border border-purple-200/80 hover:border-purple-400 p-5 rounded-sm shadow-sm flex flex-col gap-1 cursor-pointer transition-all hover:shadow-md group relative overflow-hidden"
+                            title="Click to view all projects paid into Company Account (Scynex)"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-[9px] uppercase tracking-widest text-purple-900 font-bold flex items-center gap-1">
+                                <Building2 size={12} className="text-purple-700" />
+                                <span>Scynex Account</span>
+                              </span>
+                              <span className="text-[8px] bg-purple-100 text-purple-800 font-bold px-1.5 py-0.5 rounded-xs">
+                                {allScynexProjects.length} {allScynexProjects.length === 1 ? 'Project' : 'Projects'}
+                              </span>
+                            </div>
+                            <span className="text-xl font-serif text-purple-900 font-semibold mt-0.5">₹{scynexAccountTotal.toLocaleString('en-IN')}</span>
+                            <span className="text-[9px] text-purple-700 font-medium group-hover:underline flex items-center gap-0.5">
+                              <span>Click to view breakdown →</span>
+                            </span>
                           </div>
 
                           <div className="bg-white border border-ink/5 p-5 rounded-sm shadow-sm flex flex-col gap-1">
@@ -2107,6 +2175,18 @@ const AdminDashboard = () => {
                                         <p className="text-[10px] text-ink/50 mt-0.5 truncate" title={`Contact: ${p.clientNumber}`}>
                                           Contact: {p.clientNumber || 'N/A'}
                                         </p>
+                                        <div className="mt-1">
+                                          {(p.paymentMode || '').toLowerCase().includes('scynex') ? (
+                                            <span className="inline-flex items-center gap-1 text-[8px] font-bold uppercase tracking-wider text-purple-800 bg-purple-50 border border-purple-200/80 px-1.5 py-0.5 rounded-xs">
+                                              <Building2 size={9} />
+                                              <span>Scynex Account</span>
+                                            </span>
+                                          ) : (
+                                            <span className="inline-block text-[8px] font-medium text-ink/50 bg-cream/40 border border-ink/5 px-1.5 py-0.5 rounded-xs">
+                                              {p.paymentMode || 'UPI'}
+                                            </span>
+                                          )}
+                                        </div>
                                       </td>
                                       <td className="p-3 text-xs text-ink/75 truncate font-semibold" title={p.requirement}>{p.requirement || 'N/A'}</td>
                                       <td className="p-3 text-xs font-bold font-mono text-ink/80">₹{(p.agreedAmount || 0).toLocaleString('en-IN')}</td>
@@ -2363,8 +2443,7 @@ const AdminDashboard = () => {
                           <table className="w-full text-left border-collapse min-w-[600px]">
                             <thead>
                               <tr className="bg-cream/40 border-b border-ink/5">
-                                <th className="p-4 text-[10px] uppercase tracking-wider font-bold text-ink/50">Expense Description</th>
-                                <th className="p-4 text-[10px] uppercase tracking-wider font-bold text-ink/50">Note</th>
+                                <th className="p-4 text-[10px] uppercase tracking-wider font-bold text-ink/50">Expense Note</th>
                                 <th className="p-4 text-[10px] uppercase tracking-wider font-bold text-ink/50">Date Logged</th>
                                 <th className="p-4 text-[10px] uppercase tracking-wider font-bold text-ink/50">Amount Paid</th>
                                 <th className="p-4 text-[10px] uppercase tracking-wider font-bold text-ink/50 text-right">Action</th>
@@ -2373,18 +2452,15 @@ const AdminDashboard = () => {
                             <tbody className="divide-y divide-ink/5">
                               {filteredExpenses.length === 0 ? (
                                 <tr>
-                                  <td colSpan={5} className="p-8 text-center text-xs text-ink/40 font-medium">
+                                  <td colSpan={4} className="p-8 text-center text-xs text-ink/40 font-medium">
                                     No business expenses logged. Click "Log Expense" to record an expense.
                                   </td>
                                 </tr>
                               ) : (
                                 filteredExpenses.map((exp) => (
                                   <tr key={exp.id} className="hover:bg-cream/10 transition-colors">
-                                    <td className="p-4 text-xs font-bold text-ink/80">{exp.description}</td>
-                                    <td className="p-4">
-                                      <span className="inline-block bg-maroon/5 text-maroon text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-maroon/10">
-                                        {exp.note}
-                                      </span>
+                                    <td className="p-4 text-xs font-bold text-ink/80">
+                                      {exp.note || exp.description}
                                     </td>
                                     <td className="p-4 text-xs text-ink/50 font-mono">{exp.date}</td>
                                     <td className="p-4 text-xs font-bold font-mono text-maroon">
@@ -2393,7 +2469,14 @@ const AdminDashboard = () => {
                                     <td className="p-4 text-right">
                                       <div className="flex gap-1.5 justify-end">
                                         <button
-                                          onClick={() => downloadCSV([exp], `${exp.description.replace(/\s+/g, '_')}_expense.csv`, expenseHeaders)}
+                                          onClick={() => handleOpenEditExpenseModal(exp)}
+                                          className="border border-maroon/20 hover:border-maroon/50 text-maroon p-1.5 rounded-sm hover:bg-maroon/5 transition-all cursor-pointer"
+                                          title="Edit Expense"
+                                        >
+                                          <Edit size={12} />
+                                        </button>
+                                        <button
+                                          onClick={() => downloadCSV([exp], `${(exp.note || exp.description || 'expense').replace(/\s+/g, '_')}_expense.csv`, expenseHeaders)}
                                           className="border border-blue-500/20 hover:border-blue-500/50 text-blue-600 p-1.5 rounded-sm hover:bg-blue-500/5 transition-all cursor-pointer"
                                           title="Export this expense to Excel"
                                         >
@@ -3789,6 +3872,177 @@ const AdminDashboard = () => {
         )}
       </AnimatePresence>
 
+      {/* Scynex Company Account Projects Modal */}
+      <AnimatePresence>
+        {showScynexModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowScynexModal(false)}
+              className="absolute inset-0 bg-ink/40 backdrop-blur-sm"
+            />
+            
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="bg-white w-full max-w-4xl p-6 sm:p-8 rounded-sm shadow-2xl relative z-10 border border-ink/5 flex flex-col max-h-[85vh]"
+            >
+              <div className="flex justify-between items-center pb-4 border-b border-ink/10">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 bg-purple-50 text-purple-800 rounded-sm border border-purple-200">
+                    <Building2 size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-serif text-ink/90 font-bold">Scynex Company Account Records</h3>
+                    <p className="text-[10px] text-ink/50 uppercase tracking-wider font-medium">Projects & collections logged under Company Account (Scynex)</p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setShowScynexModal(false)}
+                  className="text-ink/40 hover:text-ink cursor-pointer p-1 rounded-sm transition-colors"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Summary Metrics Bar */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-5">
+                <div className="bg-purple-50/60 border border-purple-100 p-3.5 rounded-sm flex flex-col">
+                  <span className="text-[9px] uppercase tracking-wider font-bold text-purple-900/60">Total Scynex Income</span>
+                  <span className="text-lg font-serif font-bold text-purple-950 mt-0.5">₹{scynexAccountTotal.toLocaleString('en-IN')}</span>
+                  <span className="text-[8.5px] text-purple-700/70 mt-0.5">Advance + Collections received</span>
+                </div>
+                <div className="bg-cream/20 border border-ink/5 p-3.5 rounded-sm flex flex-col">
+                  <span className="text-[9px] uppercase tracking-wider font-bold text-ink/40">Total Agreed Budget</span>
+                  <span className="text-lg font-serif font-bold text-ink/80 mt-0.5">₹{totalScynexAgreed.toLocaleString('en-IN')}</span>
+                  <span className="text-[8.5px] text-ink/40 mt-0.5">Combined contract value</span>
+                </div>
+                <div className="bg-cream/20 border border-ink/5 p-3.5 rounded-sm flex flex-col">
+                  <span className="text-[9px] uppercase tracking-wider font-bold text-ink/40">Balance Due</span>
+                  <span className="text-lg font-serif font-bold text-maroon mt-0.5">₹{totalScynexBalance.toLocaleString('en-IN')}</span>
+                  <span className="text-[8.5px] text-ink/40 mt-0.5">Pending to be collected</span>
+                </div>
+                <div className="bg-cream/20 border border-ink/5 p-3.5 rounded-sm flex flex-col">
+                  <span className="text-[9px] uppercase tracking-wider font-bold text-ink/40">Total Projects</span>
+                  <span className="text-lg font-serif font-bold text-ink/80 mt-0.5">{allScynexProjects.length}</span>
+                  <span className="text-[8.5px] text-ink/40 mt-0.5">Logged under Scynex</span>
+                </div>
+              </div>
+
+              {/* Projects Table */}
+              <div className="flex-1 overflow-y-auto border border-ink/10 rounded-sm">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="bg-cream/30 sticky top-0 border-b border-ink/10 text-[9px] uppercase tracking-wider font-bold text-ink/60">
+                    <tr>
+                      <th className="p-3">#</th>
+                      <th className="p-3">Date</th>
+                      <th className="p-3">Client / Contact</th>
+                      <th className="p-3">Project Requirement</th>
+                      <th className="p-3 text-right">Agreed (₹)</th>
+                      <th className="p-3 text-right">Collected (₹)</th>
+                      <th className="p-3 text-right">Balance (₹)</th>
+                      <th className="p-3 text-center">Status</th>
+                      <th className="p-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-ink/5">
+                    {allScynexProjects.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="p-8 text-center text-xs text-ink/40 italic">
+                          No projects have been logged under "Company Account (Scynex)" yet.
+                          <br />
+                          <span className="text-[10px] mt-1 inline-block text-ink/50">
+                            When adding or editing a project in the ledger, select <strong>Company Account (Scynex)</strong> under Payment Mode.
+                          </span>
+                        </td>
+                      </tr>
+                    ) : (
+                      allScynexProjects.map((p, idx) => {
+                        const collected = (Number(p.advanceReceived) || 0) + (Number(p.balancePaymentReceived) || 0);
+                        return (
+                          <tr key={p.id || idx} className="hover:bg-purple-50/20 transition-colors">
+                            <td className="p-3 text-ink/50 font-mono text-[11px]">{idx + 1}</td>
+                            <td className="p-3 text-ink/70 font-mono text-[11px]">{p.date || 'N/A'}</td>
+                            <td className="p-3">
+                              <p className="font-bold text-ink/90 text-xs">{p.clientName}</p>
+                              <p className="text-[10px] text-ink/50">{p.clientNumber || 'No phone'}</p>
+                            </td>
+                            <td className="p-3">
+                              <p className="font-semibold text-ink/80 text-xs">{p.requirement || 'N/A'}</p>
+                              {p.businessCategory && (
+                                <span className="text-[9px] text-ink/40">{p.businessCategory}</span>
+                              )}
+                            </td>
+                            <td className="p-3 text-right font-mono font-medium">₹{(p.agreedAmount || 0).toLocaleString('en-IN')}</td>
+                            <td className="p-3 text-right font-mono font-bold text-purple-900">₹{collected.toLocaleString('en-IN')}</td>
+                            <td className="p-3 text-right font-mono font-bold">
+                              <span className={p.balanceToBeReceived > 0 ? 'text-maroon' : 'text-green-700'}>
+                                ₹{(p.balanceToBeReceived || 0).toLocaleString('en-IN')}
+                              </span>
+                            </td>
+                            <td className="p-3 text-center">
+                              {p.balanceToBeReceived === 0 ? (
+                                <span className="inline-block text-[8px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200/50 px-1.5 py-0.5 rounded-sm">
+                                  Fully Paid
+                                </span>
+                              ) : (
+                                <span className="inline-block text-[8px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200/50 px-1.5 py-0.5 rounded-sm">
+                                  Due: ₹{(p.balanceToBeReceived || 0).toLocaleString('en-IN')}
+                                </span>
+                              )}
+                            </td>
+                            <td className="p-3 text-right">
+                              <button
+                                onClick={() => {
+                                  setShowScynexModal(false);
+                                  setViewingLedger(p);
+                                  setShowViewLedgerModal(true);
+                                }}
+                                className="border border-purple-200 hover:border-purple-400 text-purple-800 p-1.5 rounded-sm hover:bg-purple-50 transition-all cursor-pointer text-[10px] font-semibold flex items-center gap-1 ml-auto"
+                                title="View Complete Project Details"
+                              >
+                                <Eye size={11} />
+                                <span>View</span>
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex justify-between items-center pt-4 border-t border-ink/10 mt-4">
+                {allScynexProjects.length > 0 ? (
+                  <button
+                    onClick={() => {
+                      downloadCSV(allScynexProjects, 'scynex_company_account_ledger.csv', projectHeaders);
+                    }}
+                    className="border border-purple-300 text-purple-900 hover:bg-purple-50 px-3.5 py-2 rounded-sm text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Download size={13} />
+                    <span>Export Scynex Excel</span>
+                  </button>
+                ) : <div />}
+
+                <button
+                  type="button"
+                  onClick={() => setShowScynexModal(false)}
+                  className="bg-ink/80 text-white hover:bg-ink px-5 py-2 rounded-sm text-xs uppercase tracking-widest font-bold transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* View Client Project Ledger Modal */}
       <AnimatePresence>
         {showViewLedgerModal && viewingLedger && (
@@ -3856,7 +4110,14 @@ const AdminDashboard = () => {
                       </div>
                       <div>
                         <span className="text-[9px] uppercase tracking-widest font-bold text-ink/40 block">Payment Mode</span>
-                        <span className="text-xs text-ink/85 font-mono font-bold uppercase">{viewingLedger.paymentMode || 'UPI'}</span>
+                        {(viewingLedger.paymentMode || '').toLowerCase().includes('scynex') ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-purple-900 bg-purple-100 border border-purple-200 px-2 py-0.5 rounded-xs mt-0.5">
+                            <Building2 size={11} />
+                            <span>Company Account (Scynex)</span>
+                          </span>
+                        ) : (
+                          <span className="text-xs text-ink/85 font-mono font-bold uppercase">{viewingLedger.paymentMode || 'UPI'}</span>
+                        )}
                       </div>
                     </div>
 
@@ -4112,13 +4373,14 @@ const AdminDashboard = () => {
                         <label className="text-[9px] uppercase tracking-widest font-bold text-ink/60">Payment Mode</label>
                         <select
                           value={ledgerPaymentMode}
-                          onChange={(e) => setLedgerPaymentMode(e.target.value as any)}
+                          onChange={(e) => setLedgerPaymentMode(e.target.value)}
                           className="bg-cream/25 border border-ink/10 rounded-sm py-1.5 px-2.5 text-xs text-ink/80 focus:outline-none focus:border-maroon"
                           disabled={actionLoading}
                         >
                           <option value="UPI">UPI</option>
                           <option value="cheque">Cheque</option>
                           <option value="cash">Cash</option>
+                          <option value="Company Account (Scynex)">Company Account (Scynex)</option>
                         </select>
                       </div>
                     </div>
@@ -4494,13 +4756,14 @@ const AdminDashboard = () => {
                         <label className="text-[9px] uppercase tracking-widest font-bold text-ink/60">Payment Mode</label>
                         <select
                           value={ledgerPaymentMode}
-                          onChange={(e) => setLedgerPaymentMode(e.target.value as any)}
+                          onChange={(e) => setLedgerPaymentMode(e.target.value)}
                           className="bg-cream/25 border border-ink/10 rounded-sm py-1.5 px-2.5 text-xs text-ink/80 focus:outline-none focus:border-maroon"
                           disabled={actionLoading}
                         >
                           <option value="UPI">UPI</option>
                           <option value="cheque">Cheque</option>
                           <option value="cash">Cash</option>
+                          <option value="Company Account (Scynex)">Company Account (Scynex)</option>
                         </select>
                       </div>
                     </div>
@@ -4787,12 +5050,12 @@ const AdminDashboard = () => {
 
               <form onSubmit={handleAddExpense} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[10px] uppercase tracking-widest font-bold text-ink/75">Description</label>
+                  <label className="text-[10px] uppercase tracking-widest font-bold text-ink/75">Expense Note</label>
                   <input
                     type="text"
-                    value={expenseDescription}
-                    onChange={(e) => setExpenseDescription(e.target.value)}
-                    placeholder="E.g., Vercel Hosting Subscription"
+                    value={expenseNote}
+                    onChange={(e) => setExpenseNote(e.target.value)}
+                    placeholder="E.g., Vercel subscription, developer salary, domain, etc."
                     className="w-full bg-cream/35 border border-ink/10 rounded-sm py-2 px-3 text-xs focus:outline-none focus:border-maroon transition-colors"
                     required
                     disabled={actionLoading}
@@ -4825,18 +5088,6 @@ const AdminDashboard = () => {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[10px] uppercase tracking-widest font-bold text-ink/75">Expense Note</label>
-                  <input
-                    type="text"
-                    value={expenseNote}
-                    onChange={(e) => setExpenseNote(e.target.value)}
-                    placeholder="E.g., Vercel subscription, developer salary, domain, etc."
-                    className="w-full bg-cream/35 border border-ink/10 rounded-sm py-2 px-3 text-xs focus:outline-none focus:border-maroon transition-colors"
-                    disabled={actionLoading}
-                  />
-                </div>
-
                 <div className="flex gap-3 justify-end mt-4 border-t border-ink/5 pt-4">
                   <button
                     type="button"
@@ -4858,6 +5109,103 @@ const AdminDashboard = () => {
                       </>
                     ) : (
                       <span>Save Expense</span>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+
+        {/* Edit Expense Modal */}
+        {showEditExpenseModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => { if(!actionLoading) setShowEditExpenseModal(false); }}
+              className="absolute inset-0 bg-ink/40 backdrop-blur-sm"
+            />
+            
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="bg-white w-full max-w-sm p-8 rounded-sm shadow-2xl relative z-10 border border-ink/5"
+            >
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-lg font-serif">Edit Expense</h3>
+                <button 
+                  onClick={() => setShowEditExpenseModal(false)}
+                  disabled={actionLoading}
+                  className="text-ink/40 hover:text-ink cursor-pointer disabled:opacity-50"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={handleUpdateExpense} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[10px] uppercase tracking-widest font-bold text-ink/75">Expense Note</label>
+                  <input
+                    type="text"
+                    value={editExpenseNote}
+                    onChange={(e) => setEditExpenseNote(e.target.value)}
+                    placeholder="E.g., Vercel subscription, developer salary, domain, etc."
+                    className="w-full bg-cream/35 border border-ink/10 rounded-sm py-2 px-3 text-xs focus:outline-none focus:border-maroon transition-colors"
+                    required
+                    disabled={actionLoading}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-[10px] uppercase tracking-widest font-bold text-ink/75">Amount Paid (₹)</label>
+                    <input
+                      type="number"
+                      value={editExpenseAmount}
+                      onChange={(e) => setEditExpenseAmount(e.target.value)}
+                      placeholder="Amount"
+                      className="w-full bg-cream/35 border border-ink/10 rounded-sm py-2 px-3 text-xs focus:outline-none focus:border-maroon transition-colors"
+                      required
+                      disabled={actionLoading}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-[10px] uppercase tracking-widest font-bold text-ink/75">Expense Date</label>
+                    <input
+                      type="date"
+                      value={editExpenseDate}
+                      onChange={(e) => setEditExpenseDate(e.target.value)}
+                      required
+                      className="w-full bg-cream/35 border border-ink/10 rounded-sm py-2 px-3 text-xs focus:outline-none focus:border-maroon transition-colors"
+                      disabled={actionLoading}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex gap-3 justify-end mt-4 border-t border-ink/5 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowEditExpenseModal(false)}
+                    disabled={actionLoading}
+                    className="border border-ink/10 px-4 py-2 rounded-sm text-xs uppercase tracking-widest font-bold hover:bg-cream transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={actionLoading}
+                    className="bg-maroon text-white px-5 py-2 rounded-sm text-xs uppercase tracking-widest font-bold hover:bg-maroon/90 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {actionLoading ? (
+                      <>
+                        <RefreshCw size={12} className="animate-spin" />
+                        <span>Updating...</span>
+                      </>
+                    ) : (
+                      <span>Update Expense</span>
                     )}
                   </button>
                 </div>

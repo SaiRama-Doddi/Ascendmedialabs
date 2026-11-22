@@ -46,7 +46,7 @@ export interface ClientProjectFinancial {
   reviewPosted: 'Yes' | 'No';
   upsellingPossibility: string;
   nextFollowUpDate: string;
-  paymentMode: 'cheque' | 'cash' | 'UPI';
+  paymentMode: 'cheque' | 'cash' | 'UPI' | 'Company Account (Scynex)' | string;
   createdAt: string;
 }
 
@@ -413,5 +413,10 @@ export const portfolioService = {
   async deleteExpense(id: string): Promise<void> {
     const docRef = doc(db, EXPENSES_COLLECTION, id);
     await deleteDoc(docRef);
+  },
+
+  async updateExpense(id: string, expense: Partial<Omit<Expense, 'id' | 'createdAt'>>): Promise<void> {
+    const docRef = doc(db, EXPENSES_COLLECTION, id);
+    await updateDoc(docRef, expense);
   }
 };
