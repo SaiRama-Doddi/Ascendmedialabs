@@ -56,6 +56,7 @@ export interface Expense {
   amount: number;
   date: string;
   note: string;
+  paidFrom?: 'Personal' | 'Scynex'; // missing on older records = Personal
   createdAt: string;
 }
 
@@ -388,6 +389,7 @@ export const portfolioService = {
           amount: Number(data.amount) || 0,
           date: data.date || '',
           note: data.note || data.category || '',
+          paidFrom: data.paidFrom === 'Scynex' ? 'Scynex' : 'Personal',
           createdAt: data.createdAt || ''
         });
       });

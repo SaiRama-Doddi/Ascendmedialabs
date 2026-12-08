@@ -109,6 +109,13 @@ const AdminDashboard = () => {
   }, 0);
   const totalScynexAgreed = allScynexProjects.reduce((sum, p) => sum + (Number(p.agreedAmount) || 0), 0);
   const totalScynexBalance = allScynexProjects.reduce((sum, p) => sum + (Number(p.balanceToBeReceived) || 0), 0);
+
+  // Current money in each account = collections - expenses paid from that account
+  const allCollected = clientProjects.reduce((sum, p) => sum + (Number(p.advanceReceived) || 0) + (Number(p.balancePaymentReceived) || 0), 0);
+  const scynexSpent = expenses.reduce((sum, e) => e.paidFrom === 'Scynex' ? sum + e.amount : sum, 0);
+  const personalSpent = expenses.reduce((sum, e) => e.paidFrom === 'Scynex' ? sum : sum + e.amount, 0);
+  const scynexBalance = scynexAccountTotal - scynexSpent;
+  const personalBalance = allCollected - scynexAccountTotal - personalSpent;
   
   // Excel form states
   const [ledgerDate, setLedgerDate] = useState(new Date().toISOString().split('T')[0]);
@@ -141,6 +148,8 @@ const AdminDashboard = () => {
   const [expenseAmount, setExpenseAmount] = useState('');
   const [expenseDate, setExpenseDate] = useState(new Date().toISOString().split('T')[0]);
   const [expenseNote, setExpenseNote] = useState('');
+  const [expensePaidFrom, setExpensePaidFrom] = useState<'Personal' | 'Scynex' | ''>('');
+  const [editExpensePaidFrom, setEditExpensePaidFrom] = useState<'Personal' | 'Scynex'>('Personal');
   const [editExpenseNote, setEditExpenseNote] = useState('');
   const [editExpenseAmount, setEditExpenseAmount] = useState('');
   const [editExpenseDate, setEditExpenseDate] = useState(new Date().toISOString().split('T')[0]);
@@ -647,7 +656,8 @@ const AdminDashboard = () => {
     date: 'Date Logged',
     description: 'Expense Description',
     note: 'Category / Note',
-    amount: 'Amount Paid (INR)'
+    amount: 'Amount Paid (INR)',
+    paidFrom: 'Paid From Account'
   };
 
   const handleDeleteClientProject = async (id: string) => {
@@ -670,7 +680,7 @@ const AdminDashboard = () => {
 
   const handleAddExpense = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!expenseNote || !expenseAmount) return;
+    if (!expenseNote || !expenseAmount || !expensePaidFrom) return;
     setActionLoading(true);
     try {
       const amount = Number(expenseAmount);
@@ -678,7 +688,8 @@ const AdminDashboard = () => {
         description: expenseNote,
         amount,
         date: expenseDate || new Date().toISOString().split('T')[0],
-        note: expenseNote
+        note: expenseNote,
+        paidFrom: expensePaidFrom
       });
 
       setExpenses([newExp, ...expenses]);
@@ -687,6 +698,7 @@ const AdminDashboard = () => {
       setExpenseAmount('');
       setExpenseDate(new Date().toISOString().split('T')[0]);
       setExpenseNote('');
+      setExpensePaidFrom('');
       setSuccess('Expense added successfully!');
       setTimeout(() => setSuccess(''), 3000);
     } catch (err: any) {
@@ -700,6 +712,7 @@ const AdminDashboard = () => {
     setEditingExpense(exp);
     setEditExpenseNote(exp.note || exp.description || '');
     setEditExpenseAmount(String(exp.amount));
+    setEditExpensePaidFrom(exp.paidFrom || 'Personal');
     setEditExpenseDate(exp.date || new Date().toISOString().split('T')[0]);
     setShowEditExpenseModal(true);
   };
@@ -714,7 +727,8 @@ const AdminDashboard = () => {
         description: editExpenseNote,
         note: editExpenseNote,
         amount,
-        date: editExpenseDate || new Date().toISOString().split('T')[0]
+        date: editExpenseDate || new Date().toISOString().split('T')[0],
+        paidFrom: editExpensePaidFrom
       };
       await portfolioService.updateExpense(editingExpense.id, updatedData);
       setExpenses(expenses.map(exp => exp.id === editingExpense.id ? { ...exp, ...updatedData } : exp));
@@ -1849,6 +1863,22 @@ const AdminDashboard = () => {
 
                 const totalBalanceDue = totalReceivables - totalCollected;
 
+                // Split of collected money: Scynex company account vs our own account (same date filter as above)
+                const scynexInRange = allScynexProjects.filter(p => {
+                  if (ledgerStartDateFilter && p.date < ledgerStartDateFilter) return false;
+                  if (ledgerEndDateFilter && p.date > ledgerEndDateFilter) return false;
+                  return true;
+                });
+                const scynexCollected = scynexInRange.reduce((sum, p) => sum + p.advanceReceived + p.balancePaymentReceived, 0);
+                const ourAccountCollected = totalCollected - scynexCollected;
+                const expensesInRange = expenses.filter(e => {
+                  if (ledgerStartDateFilter && e.date < ledgerStartDateFilter) return false;
+                  if (ledgerEndDateFilter && e.date > ledgerEndDateFilter) return false;
+                  return true;
+                });
+                const scynexSpentInRange = expensesInRange.reduce((sum, e) => e.paidFrom === 'Scynex' ? sum + e.amount : sum, 0);
+                const personalSpentInRange = expensesInRange.reduce((sum, e) => e.paidFrom === 'Scynex' ? sum : sum + e.amount, 0);
+
                 const todayStr = new Date().toISOString().split('T')[0];
                 const filteredLedgerIncome = clientProjects.reduce((sum, p) => {
                   let match = true;
@@ -1938,7 +1968,7 @@ const AdminDashboard = () => {
                     {accountSubTab === 'ledger' && (
                       <div className="flex flex-col gap-6 no-print">
                         {/* Financial Ledger Summary Cards */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                           <div className="bg-white border border-ink/5 p-5 rounded-sm shadow-sm flex flex-col gap-1">
                             <span className="text-[9px] uppercase tracking-widest text-ink/40 font-bold">Total Receivables</span>
                             <span className="text-xl font-serif text-ink/80 font-semibold">₹{totalReceivables.toLocaleString('en-IN')}</span>
@@ -1957,26 +1987,6 @@ const AdminDashboard = () => {
                             <span className="text-[9px] text-ink/40 italic">Outstanding amount to collect</span>
                           </div>
 
-                          <div 
-                            onClick={() => setShowScynexModal(true)}
-                            className="bg-white border border-purple-200/80 hover:border-purple-400 p-5 rounded-sm shadow-sm flex flex-col gap-1 cursor-pointer transition-all hover:shadow-md group relative overflow-hidden"
-                            title="Click to view all projects paid into Company Account (Scynex)"
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="text-[9px] uppercase tracking-widest text-purple-900 font-bold flex items-center gap-1">
-                                <Building2 size={12} className="text-purple-700" />
-                                <span>Scynex Account</span>
-                              </span>
-                              <span className="text-[8px] bg-purple-100 text-purple-800 font-bold px-1.5 py-0.5 rounded-xs">
-                                {allScynexProjects.length} {allScynexProjects.length === 1 ? 'Project' : 'Projects'}
-                              </span>
-                            </div>
-                            <span className="text-xl font-serif text-purple-900 font-semibold mt-0.5">₹{scynexAccountTotal.toLocaleString('en-IN')}</span>
-                            <span className="text-[9px] text-purple-700 font-medium group-hover:underline flex items-center gap-0.5">
-                              <span>Click to view breakdown →</span>
-                            </span>
-                          </div>
-
                           <div className="bg-white border border-ink/5 p-5 rounded-sm shadow-sm flex flex-col gap-1">
                             <div className="flex items-center justify-between">
                               <span className="text-[9px] uppercase tracking-widest text-ink/40 font-bold">
@@ -1988,6 +1998,42 @@ const AdminDashboard = () => {
                             <span className="text-[9px] text-ink/40 italic">
                               {ledgerStartDateFilter || ledgerEndDateFilter ? 'Income in date range' : "Income logged today"}
                             </span>
+                          </div>
+                        </div>
+
+                        {/* Account-wise Collection Cards */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div className="bg-white border border-ink/5 p-5 rounded-sm shadow-sm flex flex-col gap-1">
+                            <span className="text-[9px] uppercase tracking-widest text-ink/40 font-bold">Personal Account</span>
+                            <span className="text-xl font-serif text-green-700 font-semibold">₹{(ourAccountCollected - personalSpentInRange).toLocaleString('en-IN')}</span>
+                            <span className="text-[9px] text-ink/40 italic">Collected ₹{ourAccountCollected.toLocaleString('en-IN')} − Spent ₹{personalSpentInRange.toLocaleString('en-IN')}</span>
+                          </div>
+
+                          <div 
+                            onClick={() => setShowScynexModal(true)}
+                            className="bg-white border border-purple-200/80 hover:border-purple-400 p-5 rounded-sm shadow-sm flex flex-col gap-1 cursor-pointer transition-all hover:shadow-md group relative overflow-hidden"
+                            title="Click to view all projects paid into Company Account (Scynex)"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-[9px] uppercase tracking-widest text-purple-900 font-bold flex items-center gap-1">
+                                <Building2 size={12} className="text-purple-700" />
+                                <span>Scynex Account</span>
+                              </span>
+                              <span className="text-[8px] bg-purple-100 text-purple-800 font-bold px-1.5 py-0.5 rounded-xs">
+                                {scynexInRange.length} {scynexInRange.length === 1 ? 'Project' : 'Projects'}
+                              </span>
+                            </div>
+                            <span className="text-xl font-serif text-purple-900 font-semibold mt-0.5">₹{(scynexCollected - scynexSpentInRange).toLocaleString('en-IN')}</span>
+                            <span className="text-[9px] text-ink/40 italic">Collected ₹{scynexCollected.toLocaleString('en-IN')} − Spent ₹{scynexSpentInRange.toLocaleString('en-IN')}</span>
+                            <span className="text-[9px] text-purple-700 font-medium group-hover:underline flex items-center gap-0.5">
+                              <span>Click to view breakdown →</span>
+                            </span>
+                          </div>
+
+                          <div className="bg-green-50 border border-green-200 p-5 rounded-sm shadow-sm flex flex-col gap-1">
+                            <span className="text-[9px] uppercase tracking-widest text-green-900 font-bold">Total (Both Accounts)</span>
+                            <span className="text-xl font-serif text-green-800 font-semibold">₹{(totalCollected - personalSpentInRange - scynexSpentInRange).toLocaleString('en-IN')}</span>
+                            <span className="text-[9px] text-green-800/70 italic">Personal + Scynex, after expenses</span>
                           </div>
                         </div>
 
@@ -2309,6 +2355,22 @@ const AdminDashboard = () => {
                           </div>
                         </div>
 
+                        {/* Current account balances (all time) */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          {[
+                            { name: 'Personal Account Balance', balance: personalBalance, collected: allCollected - scynexAccountTotal, spent: personalSpent },
+                            { name: 'Scynex Account Balance', balance: scynexBalance, collected: scynexAccountTotal, spent: scynexSpent }
+                          ].map(acc => (
+                            <div key={acc.name} className="bg-white border border-ink/5 p-5 rounded-sm shadow-sm flex flex-col gap-1">
+                              <span className="text-[9px] uppercase tracking-widest text-ink/40 font-bold">{acc.name}</span>
+                              <span className={`text-xl font-serif font-semibold ${acc.balance >= 0 ? 'text-green-700' : 'text-red-600'}`}>
+                                ₹{acc.balance.toLocaleString('en-IN')}
+                              </span>
+                              <span className="text-[9px] text-ink/40 italic">Collected ₹{acc.collected.toLocaleString('en-IN')} − Spent ₹{acc.spent.toLocaleString('en-IN')}</span>
+                            </div>
+                          ))}
+                        </div>
+
                         {/* Expense Category Breakdown Chart */}
                         {(() => {
                           const getExpenseCategory = (desc: string) => {
@@ -2445,6 +2507,7 @@ const AdminDashboard = () => {
                               <tr className="bg-cream/40 border-b border-ink/5">
                                 <th className="p-4 text-[10px] uppercase tracking-wider font-bold text-ink/50">Expense Note</th>
                                 <th className="p-4 text-[10px] uppercase tracking-wider font-bold text-ink/50">Date Logged</th>
+                                <th className="p-4 text-[10px] uppercase tracking-wider font-bold text-ink/50">Paid From</th>
                                 <th className="p-4 text-[10px] uppercase tracking-wider font-bold text-ink/50">Amount Paid</th>
                                 <th className="p-4 text-[10px] uppercase tracking-wider font-bold text-ink/50 text-right">Action</th>
                               </tr>
@@ -2452,7 +2515,7 @@ const AdminDashboard = () => {
                             <tbody className="divide-y divide-ink/5">
                               {filteredExpenses.length === 0 ? (
                                 <tr>
-                                  <td colSpan={4} className="p-8 text-center text-xs text-ink/40 font-medium">
+                                  <td colSpan={5} className="p-8 text-center text-xs text-ink/40 font-medium">
                                     No business expenses logged. Click "Log Expense" to record an expense.
                                   </td>
                                 </tr>
@@ -2463,6 +2526,11 @@ const AdminDashboard = () => {
                                       {exp.note || exp.description}
                                     </td>
                                     <td className="p-4 text-xs text-ink/50 font-mono">{exp.date}</td>
+                                    <td className="p-4">
+                                      <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-xs ${exp.paidFrom === 'Scynex' ? 'bg-purple-100 text-purple-800' : 'bg-ink/5 text-ink/60'}`}>
+                                        {exp.paidFrom || 'Personal'}
+                                      </span>
+                                    </td>
                                     <td className="p-4 text-xs font-bold font-mono text-maroon">
                                       ₹{exp.amount.toLocaleString('en-IN')}
                                     </td>
@@ -5088,6 +5156,21 @@ const AdminDashboard = () => {
                   </div>
                 </div>
 
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[10px] uppercase tracking-widest font-bold text-ink/75">Paid From Which Account?</label>
+                  <select
+                    value={expensePaidFrom}
+                    onChange={(e) => setExpensePaidFrom(e.target.value as 'Personal' | 'Scynex')}
+                    required
+                    disabled={actionLoading}
+                    className="w-full bg-cream/35 border border-ink/10 rounded-sm py-2 px-3 text-xs focus:outline-none focus:border-maroon transition-colors"
+                  >
+                    <option value="" disabled>-- Select Account --</option>
+                    <option value="Personal">Personal (Balance: ₹{personalBalance.toLocaleString('en-IN')})</option>
+                    <option value="Scynex">Scynex (Balance: ₹{scynexBalance.toLocaleString('en-IN')})</option>
+                  </select>
+                </div>
+
                 <div className="flex gap-3 justify-end mt-4 border-t border-ink/5 pt-4">
                   <button
                     type="button"
@@ -5183,6 +5266,21 @@ const AdminDashboard = () => {
                       disabled={actionLoading}
                     />
                   </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[10px] uppercase tracking-widest font-bold text-ink/75">Paid From Which Account?</label>
+                  <select
+                    value={editExpensePaidFrom}
+                    onChange={(e) => setEditExpensePaidFrom(e.target.value as 'Personal' | 'Scynex')}
+                    required
+                    disabled={actionLoading}
+                    className="w-full bg-cream/35 border border-ink/10 rounded-sm py-2 px-3 text-xs focus:outline-none focus:border-maroon transition-colors"
+                  >
+                    <option value="" disabled>-- Select Account --</option>
+                    <option value="Personal">Personal (Balance: ₹{personalBalance.toLocaleString('en-IN')})</option>
+                    <option value="Scynex">Scynex (Balance: ₹{scynexBalance.toLocaleString('en-IN')})</option>
+                  </select>
                 </div>
 
                 <div className="flex gap-3 justify-end mt-4 border-t border-ink/5 pt-4">
