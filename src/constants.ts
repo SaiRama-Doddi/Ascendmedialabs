@@ -36,6 +36,8 @@ export const WEB_IMAGE = webImage;
 export const SEO_IMAGE = seoImage;
 export const BRANDING_IMAGE = brandingImage;
 
+export const EDUTECH_URL = 'http://edutech.ascendmedialabs.com/';
+
 export const SERVICES: Service[] = [
   {
     id: 'web-dev',
@@ -64,6 +66,13 @@ export const SERVICES: Service[] = [
     description: 'Strategic UI/UX branding, iconic logos, and cohesive design systems crafted to elevate customer loyalty and brand authority.',
     icon: 'Palette',
     features: ['UI/UX branding', 'Visual Identity Design', 'Typography Systems', 'UI/UX Interface Design']
+  },
+  {
+    id: 'mobile-app',
+    title: 'Android & iOS Applications',
+    description: 'Fast, polished mobile applications for Android and iOS, from product idea and UI design to development, launch and support.',
+    icon: 'Smartphone',
+    features: ['Android App Development', 'iOS App Development', 'Cross-platform Apps', 'App UI/UX Design']
   },
   {
     id: 'creative-design',

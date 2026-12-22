@@ -1,12 +1,16 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@200..800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Playfair Display", serif;
-  --font-sans: "Plus Jakarta Sans", sans-serif;
+  /* One typeface for the whole site: serif/mono utilities resolve to the same family */
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-serif: var(--font-sans);
+  --font-mono: var(--font-sans);
   --color-maroon: #B45F52;
   --color-cream: #F5F2ED;
   --color-ink: #1A1A1A;
+  /* Wider site container so large screens don't leave big empty side gaps (used by every max-w-7xl wrapper) */
+  --container-7xl: 90rem;
 }
 
 @layer base {
@@ -14,7 +18,7 @@
     @apply font-sans bg-cream text-ink antialiased;
   }
   h1, h2, h3, h4, h5, h6 {
-    @apply font-sans font-medium tracking-tight;
+    @apply font-sans font-semibold tracking-tight;
   }
 }
 
@@ -64,4 +68,12 @@
   .no-print {
     display: none !important;
   }
+}
+
+/* Justified paragraphs across the public site (admin excluded).
+   :where() keeps specificity at zero so utilities like text-center still win. */
+:where(.site-justify) p {
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: auto;
 }

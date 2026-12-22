@@ -1,17 +1,88 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
-import { ArrowRight, Target, Zap, Sparkles, Star, Rocket, Gem, TrendingUp } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { ArrowRight, Rocket } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { PROJECTS, Project, WEB_IMAGE, SEO_IMAGE, BRANDING_IMAGE, TRUSTED_BRANDS, Brand } from '../constants';
+import { PROJECTS, Project, TRUSTED_BRANDS, Brand } from '../constants';
 import GoogleReviews from '../components/GoogleReviews';
+import SectionHeader from '../components/SectionHeader';
+import FAQ from '../components/FAQ';
+import TeamSection from '../components/TeamSection';
+import ServiceStack from '../components/ServiceStack';
 import { portfolioService } from '../services/portfolioService';
-import heroBuilding from '../assets/images/hero-building.png';
-import maroonLeaves from '../assets/images/maroon-leaves.png';
+
+// Official Google "G" mark (four brand colours)
+const GoogleG = ({ size = 14 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" className="shrink-0">
+    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+  </svg>
+);
+
+const hostOf = (url: string) => {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+};
+
+// Browser-window frame: the whole screenshot is shown (never cropped) over a blurred copy of itself
+const HeroFrame = ({ project }: { project: Project }) => (
+  <div className="relative rounded-[1.5rem] bg-white border border-ink/10 overflow-hidden shadow-[0_50px_100px_-40px_rgba(26,26,26,0.55)]">
+    <div className="flex items-center gap-3 px-4 py-3 bg-[#F4EFE8] border-b border-ink/5">
+      <div className="flex gap-1.5">
+        <span className="w-2.5 h-2.5 rounded-full bg-[#FF5F57]" />
+        <span className="w-2.5 h-2.5 rounded-full bg-[#FEBC2E]" />
+        <span className="w-2.5 h-2.5 rounded-full bg-[#28C840]" />
+      </div>
+      <div className="flex-1 truncate text-center text-[11px] text-ink/45 bg-white rounded-md py-1 px-3">{hostOf(project.url)}</div>
+    </div>
+    <div className="relative aspect-[16/10] overflow-hidden bg-cream">
+      <img src={project.image} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-60" referrerPolicy="no-referrer" />
+      <img src={project.image} alt={`${project.title} - website by Ascend Media Labs`} className="relative w-full h-full object-contain" referrerPolicy="no-referrer" />
+    </div>
+    <div className="flex items-center justify-between px-6 py-4 bg-white">
+      <div className="min-w-0">
+        <p className="text-base font-bold text-ink truncate">{project.title}</p>
+        <p className="text-xs text-ink/50 truncate mt-0.5">{project.category}</p>
+      </div>
+      <a href={project.url} target="_blank" rel="noopener noreferrer" className="shrink-0 flex items-center gap-1.5 text-xs font-semibold text-maroon hover:gap-2.5 transition-all">
+        Visit site <ArrowRight size={14} />
+      </a>
+    </div>
+  </div>
+);
 
 const Home = () => {
   const [projects, setProjects] = useState<Project[]>(PROJECTS);
   const [brands, setBrands] = useState<Brand[]>(TRUSTED_BRANDS);
   const [isMobile, setIsMobile] = useState(false);
+  const reduceMotion = useReducedMotion();
+
+  // Projects shown in the hero showcase; the front frame rotates every few seconds
+  const showcase = React.useMemo(() => projects.filter((p) => p.image).slice(0, 6), [projects]);
+  // Background wall: 5 staggered columns, each repeated so it loops seamlessly
+  const heroColumns = React.useMemo(() => {
+    const source = projects.filter((p) => p.image);
+    if (source.length === 0) return [] as Project[][];
+    return Array.from({ length: 5 }, (_, c) => {
+      const col: Project[] = [];
+      for (let i = 0; col.length < 6; i++) col.push(source[(c * 2 + i) % source.length]);
+      return col;
+    });
+  }, [projects]);
+  // Two marquee rows; each is repeated until one copy is wider than a large screen so the loop never shows a gap
+  const fillRow = (list: Brand[]) => {
+    if (list.length === 0) return list;
+    const out: Brand[] = [];
+    while (out.length < 10) out.push(...list);
+    return out;
+  };
+  const brandRow = React.useMemo(() => fillRow(brands), [brands]);
+  const [heroIdx, setHeroIdx] = useState(0);
+  useEffect(() => {
+    if (reduceMotion || showcase.length < 2) return;
+    const t = setInterval(() => setHeroIdx((i) => (i + 1) % showcase.length), 4200);
+    return () => clearInterval(t);
+  }, [reduceMotion, showcase.length]);
 
   useEffect(() => {
     const checkMobile = () => {
@@ -40,397 +111,307 @@ const Home = () => {
   }, []);
 
   return (
-    <div className="pt-16 md:pt-24">
-      {/* Ultra-Premium Hero Section */}
-      <section className="relative pt-12 pb-10 md:pt-16 md:pb-14 px-6 md:px-12 overflow-hidden bg-gradient-to-b from-[#FDFBF7] via-[#F8F3EC] to-cream">
-        {/* Ambient Background Gradient Blobs */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 pointer-events-none opacity-40 blur-3xl">
-          <div className="absolute top-10 left-1/4 w-96 h-96 bg-maroon/15 rounded-full mix-blend-multiply"></div>
-          <div className="absolute top-20 right-1/4 w-80 h-80 bg-amber-400/20 rounded-full mix-blend-multiply"></div>
+    <div>
+      {/* Hero: clear message on the left, layered live-project showcase on the right */}
+      <section className="relative overflow-hidden bg-[#FAF6F0] lg:min-h-[calc(100svh-4.5rem)] flex items-center pt-28 pb-10 md:pt-32 lg:pt-[6.75rem] lg:pb-10">
+        {/* Background: tilted wall of portfolio projects drifting slowly, kept soft so the content stays in front */}
+        <div className="absolute inset-0 pointer-events-none select-none overflow-hidden" aria-hidden="true">
+          <div className="absolute -inset-x-[15%] -inset-y-[30%] flex justify-center gap-6 md:gap-8 rotate-[-9deg]">
+            {heroColumns.map((col, ci) => (
+              <motion.div
+                key={ci}
+                className={`flex flex-col gap-6 md:gap-8 w-[240px] md:w-[360px] shrink-0 ${ci > 2 ? 'hidden md:flex' : ''} ${ci % 2 ? 'mt-40' : ''}`}
+                animate={reduceMotion ? undefined : { y: ci % 2 ? ['-50%', '0%'] : ['0%', '-50%'] }}
+                transition={{ duration: 80 + ci * 10, repeat: Infinity, ease: 'linear' }}
+              >
+                {[...col, ...col].map((project, i) => (
+                  <div key={`${project.id}-${i}`} className="rounded-2xl bg-white p-2 shadow-[0_25px_50px_-25px_rgba(26,26,26,0.4)] ring-1 ring-ink/5">
+                    <div className="aspect-[16/10] overflow-hidden rounded-xl bg-cream-dark/20">
+                      <img src={project.image} alt="" className="w-full h-full object-cover object-top" loading="lazy" referrerPolicy="no-referrer" />
+                    </div>
+                    <p className="px-2 pt-2 pb-1 text-xs font-semibold text-ink/70 truncate">{project.title}</p>
+                  </div>
+                ))}
+              </motion.div>
+            ))}
+          </div>
+          {/* soft veil: strongest on the text side so the copy always reads cleanly */}
+          <div className="absolute inset-0 bg-[#FAF6F0]/55" />
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,#FAF6F0_0%,rgba(250,246,240,0.92)_32%,rgba(250,246,240,0.35)_62%,rgba(250,246,240,0.1)_100%)]" />
+          <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#FAF6F0] to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#FAF6F0] to-transparent" />
         </div>
 
-        <div className="w-full max-w-7xl mx-auto relative z-10 flex flex-col items-center">
-          {/* Main Hero Split Grid */}
-          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center mb-12">
-            
-            {/* Left Content Column */}
-            <div className="lg:col-span-7 flex flex-col items-start text-left">
-              {/* Floating Pill Badge */}
-              <motion.div
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="inline-flex items-center gap-2 px-4 py-1.5 bg-white/80 backdrop-blur-md border border-maroon/15 rounded-full shadow-sm text-xs font-bold uppercase tracking-widest text-maroon mb-6"
-              >
-                <Sparkles size={14} className="text-amber-600 animate-pulse" />
-                <span>Web Development Agency & Digital Marketing Services</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-maroon"></span>
-              </motion.div>
+        {/* Fine dot grid + warm glows */}
+        <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
+          <div className="absolute inset-0 opacity-[0.5] [background-image:radial-gradient(rgba(26,26,26,0.09)_1px,transparent_1px)] [background-size:26px_26px] [mask-image:radial-gradient(ellipse_80%_70%_at_50%_40%,#000_30%,transparent_100%)]" />
+          <div className="absolute -top-40 right-[-10%] w-[720px] h-[720px] rounded-full bg-maroon/15 blur-[120px]" />
+          <div className="absolute bottom-[-30%] left-[-10%] w-[520px] h-[520px] rounded-full bg-amber-300/20 blur-[120px]" />
+        </div>
 
-              {/* Hero Headline */}
-              <motion.h1
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-                className="text-3xl sm:text-4xl md:text-5xl lg:text-5xl xl:text-[3.5rem] font-serif leading-[1.18] mb-6 text-ink tracking-tight"
-              >
-                We Architect <span className="text-maroon italic relative">Digital Experiences<span className="absolute bottom-0 left-0 w-full h-[3px] bg-maroon/20 rounded"></span></span> <br className="hidden sm:inline" />
-                <span className="inline-block whitespace-nowrap">That Scale Modern Brands</span>
-              </motion.h1>
+        <div className="w-full max-w-7xl mx-auto px-6 md:px-12 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-14 lg:gap-6 items-center">
+          {/* Message */}
+          <div className="lg:col-span-5 flex flex-col items-start text-left">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="inline-flex items-center gap-2.5 mb-5 pl-2 pr-4 py-1.5 rounded-full bg-white border border-ink/10 shadow-sm text-xs font-semibold text-ink/70"
+            >
+              <span className="flex items-center gap-1.5 bg-maroon/10 text-maroon px-2.5 py-0.5 rounded-full">
+                <span className="relative flex h-1.5 w-1.5"><span className="absolute inline-flex h-full w-full rounded-full bg-maroon opacity-60 animate-ping" /><span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-maroon" /></span>
+                Open for projects
+              </span>
+              Web · SEO · Performance Marketing
+            </motion.div>
 
-              {/* Hero Subtitle */}
-              <motion.p
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2 }}
-                className="text-sm sm:text-base text-ink/75 max-w-2xl mb-8 leading-relaxed font-normal"
-              >
-                Ascend Media Labs is a premier <strong className="font-semibold text-ink">Web Development Agency</strong> providing full-suite <strong className="font-semibold text-ink">Digital Marketing Services</strong>. We deliver high-speed website development, mobile-responsive web design, UI/UX branding, targeted lead generation, SEO marketing, Meta Ads, Google Ads, image editing, and video editing to maximize your advertising ROI.
-              </motion.p>
+            <motion.h1
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.08 }}
+              className="text-[2.6rem] sm:text-5xl lg:text-[clamp(2.5rem,min(3.6vw,6.6vh),3.5rem)] font-serif leading-[1.08] text-ink tracking-tight mb-5"
+            >
+              We build{' '}
+              <span className="text-maroon italic">digital experiences</span>{' '}
+              that scale modern brands.
+            </motion.h1>
 
-              {/* Hero Call To Actions */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
-                className="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto mb-6 lg:mb-0"
+            <motion.p
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.16 }}
+              className="text-base md:text-lg text-ink/65 max-w-xl mb-7 leading-relaxed"
+            >
+              A web development agency delivering fast websites, SEO and performance marketing that grow your business.
+            </motion.p>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.24 }}
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 w-full sm:w-auto"
+            >
+              <Link
+                to="/contact"
+                className="bg-gradient-to-br from-maroon to-[#8F473C] text-white px-8 py-4 rounded-full text-sm font-semibold shadow-[0_14px_30px_-10px_rgba(180,95,82,0.9)] hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
               >
-                <Link
-                  to="/contact"
-                  className="w-full sm:w-auto bg-maroon text-white px-9 py-4 rounded-sm text-xs uppercase tracking-widest font-bold hover:bg-maroon/90 transition-all shadow-xl shadow-maroon/25 hover:shadow-2xl hover:scale-[1.02] flex items-center justify-center gap-2"
+                Start your project <ArrowRight size={16} />
+              </Link>
+              <Link
+                to="/portfolio"
+                className="bg-white border border-ink/15 text-ink px-8 py-4 rounded-full text-sm font-semibold hover:border-maroon hover:text-maroon transition-all flex items-center justify-center gap-2"
+              >
+                View our work
+              </Link>
+            </motion.div>
+
+            {/* Stat cards: medallion + label + detail */}
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+              className="mt-8 lg:mt-9 w-full max-w-xl grid grid-cols-1 sm:grid-cols-2 gap-3"
+            >
+              {[
+                { value: '80+', label: 'Projects', detail: <>Delivered worldwide</> },
+                { value: '5.0', label: 'Google rating', detail: <span className="inline-flex items-center gap-1.5"><GoogleG size={12} /><span className="text-amber-400 tracking-tight">★★★★★</span></span> },
+                { value: '100%', label: 'Satisfaction', detail: <>Happy, repeat clients</> },
+                { value: '₹4,995', label: 'Starting from', detail: <>Transparent pricing</> }
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="group flex items-center gap-3 rounded-2xl border border-[#E8D6A2]/70 bg-white/80 backdrop-blur px-3.5 py-3 shadow-[0_10px_30px_-18px_rgba(110,47,39,0.35)] hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-16px_rgba(110,47,39,0.45)] hover:border-[#D9BE76] transition-all duration-300"
                 >
-                  Enquiry Now <ArrowRight size={14} />
-                </Link>
-                
-                <Link
-                  to="/edutech"
-                  className="w-full sm:w-auto bg-white/95 border border-maroon/20 text-maroon px-9 py-4 rounded-sm text-xs uppercase tracking-widest font-bold hover:bg-maroon hover:text-white transition-all shadow-sm flex items-center justify-center gap-2"
-                >
-                  Explore Edutech & Courses <ArrowRight size={14} />
-                </Link>
-              </motion.div>
-            </div>
-
-            {/* Right Graphic Column */}
-            <div className="lg:col-span-5 relative w-full flex justify-center lg:justify-end mt-8 lg:mt-0">
-              {/* Outer Decorative Circles and lines in background */}
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[110%] h-[110%] pointer-events-none z-0 opacity-80">
-                <svg className="w-full h-full" viewBox="0 0 500 500" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="250" cy="250" r="220" stroke="#B45F52" strokeWidth="1" strokeOpacity="0.08" />
-                  <circle cx="250" cy="250" r="180" stroke="#B45F52" strokeWidth="1" strokeOpacity="0.05" strokeDasharray="4 4" />
-                  <path d="M50 450 C 150 350, 350 350, 450 450" stroke="#B45F52" strokeWidth="1" strokeOpacity="0.1" fill="none" />
-                </svg>
-              </div>
-
-              {/* Main Circular Mask Graphic */}
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: 0.35, duration: 0.8 }}
-                className="relative w-80 h-80 sm:w-[26rem] sm:h-[26rem] rounded-full overflow-hidden border border-maroon/15 shadow-2xl z-10 bg-cream"
-              >
-                <img 
-                  src={heroBuilding} 
-                  alt="Ascend Media Labs - Web Development Agency and Digital Marketing Services" 
-                  className="w-full h-full object-cover object-center scale-105 hover:scale-110 transition-transform duration-[2000ms] ease-out"
-                />
-                <div className="absolute inset-0 bg-gradient-to-tr from-maroon/5 via-transparent to-amber-500/5 mix-blend-overlay pointer-events-none"></div>
-              </motion.div>
-
-              {/* Red Watercolor Leaves Overlay */}
-              <motion.div 
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.6, duration: 0.8 }}
-                className="absolute bottom-[-20px] right-[-10px] sm:right-[-20px] w-48 sm:w-64 z-20 pointer-events-none mix-blend-multiply opacity-90"
-              >
-                <img 
-                  src={maroonLeaves} 
-                  alt="Ascend Media Labs - High-speed website development and brand engineering" 
-                  className="w-full h-auto object-contain"
-                />
-              </motion.div>
-
-              {/* Floating Scalable Growth Card */}
-              <motion.div
-                initial={{ opacity: 0, y: 30, x: 10 }}
-                animate={{ opacity: 1, y: 0, x: 0 }}
-                transition={{ delay: 0.5, duration: 0.7, type: 'spring', stiffness: 80 }}
-                className="absolute top-12 right-0 sm:right-4 w-44 sm:w-52 p-4 bg-white/95 backdrop-blur-md rounded-2xl border border-white/90 shadow-xl z-30 text-left flex flex-col gap-2.5"
-              >
-                <div className="w-9 h-9 rounded-full bg-maroon flex items-center justify-center text-white shadow-md shadow-maroon/20">
-                  <TrendingUp className="w-4 h-4" />
+                  <div className="shrink-0 h-[3.25rem] w-[3.25rem] rounded-full bg-gradient-to-br from-[#C26F61] via-[#A04F43] to-[#6E2F27] ring-2 ring-[#E3C26B] ring-offset-2 ring-offset-white flex items-center justify-center text-white shadow-[inset_0_2px_6px_rgba(255,255,255,0.25),0_6px_14px_-4px_rgba(110,47,39,0.6)]">
+                    <span className={`font-bold leading-none tracking-tight ${item.value.length > 4 ? 'text-xs' : 'text-base'}`}>{item.value}</span>
+                  </div>
+                  <span className="h-9 w-px bg-ink/10 shrink-0" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] uppercase tracking-[0.16em] font-bold text-maroon whitespace-nowrap">{item.label}</p>
+                    <p className="text-xs text-ink/60 mt-1 leading-snug whitespace-nowrap">{item.detail}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-widest font-semibold text-ink/40 leading-none mb-1">Foundations</p>
-                  <h5 className="text-[11px] sm:text-xs font-bold text-ink leading-tight">Building Digital Foundations for <span className="text-maroon">Scalable Growth</span></h5>
-                </div>
-                <div className="w-5 h-[2px] bg-maroon/30 rounded-full mt-0.5"></div>
-              </motion.div>
-
-            </div>
+              ))}
+            </motion.div>
           </div>
 
-          {/* Floating Trust Badges Bar */}
+          {/* Project showcase: one large browser frame, depth plates behind, thumbnail pager below */}
           <motion.div
-            initial={{ opacity: 0, y: 25 }}
+            initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="w-full max-w-5xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-y-8 lg:gap-y-0 p-6 md:p-8 lg:p-10 bg-white/70 backdrop-blur-xl rounded-[2.5rem] border border-white/80 shadow-xl lg:divide-x divide-ink/10"
+            transition={{ delay: 0.2, duration: 0.8 }}
+            className="lg:col-span-7 relative w-full max-w-[680px] lg:max-w-none mx-auto"
           >
-            {[
-              { title: '60+ Projects', subtitle: 'Delivered Worldwide', icon: <Rocket className="w-6 h-6 text-maroon" /> },
-              { title: <>5.0 <span className="text-maroon font-sans">★</span> Rating</>, subtitle: 'Verified Google Profile', icon: <Star className="w-6 h-6 text-maroon" /> },
-              { title: '₹5K Onwards', subtitle: 'Transparent Pricing', icon: <Gem className="w-6 h-6 text-maroon" /> },
-              { title: '100% Speed', subtitle: 'SEO & Tech Performance', icon: <Zap className="w-6 h-6 text-maroon" /> }
-            ].map((item, idx) => (
-              <div key={idx} className="flex flex-col items-center text-center px-4 py-2">
-                <div className="w-14 h-14 rounded-full bg-maroon/5 border border-maroon/15 flex items-center justify-center mb-4 mx-auto transition-transform duration-300 hover:scale-110">
-                  {item.icon}
-                </div>
-                <h4 className="text-lg md:text-xl font-bold text-ink leading-tight mb-2">{item.title}</h4>
-                <p className="text-[10px] uppercase tracking-widest font-bold text-maroon/80 mt-0.5">{item.subtitle}</p>
-                <div className="w-7 h-[2px] bg-maroon/30 rounded-full mt-3.5 mx-auto"></div>
-              </div>
-            ))}
-          </motion.div>
+            {showcase.length > 0 && (
+              <div className="relative pt-8 lg:ml-auto lg:max-w-[min(100%,max(500px,calc((100svh-400px)*1.7)))]">
+                {/* depth plates */}
+                <div className="absolute inset-x-10 top-0 h-[85%] rounded-[1.75rem] bg-white/40 border border-white/70 shadow-sm" />
+                <div className="absolute inset-x-5 top-4 h-[88%] rounded-[1.75rem] bg-white/70 border border-white shadow-md" />
 
-          {/* Secondary & Intent-Based Keyword Highlights */}
-          <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5 }}
-            className="w-full max-w-5xl mt-6 flex flex-wrap justify-center items-center gap-2 px-2"
-          >
-            {[
-              'High-speed website development',
-              'Mobile-responsive web design',
-              'UI/UX branding',
-              'Targeted lead generation',
-              'Maximize advertising ROI',
-              'Drive organic traffic',
-              'Increase Google rankings',
-              'SEO Marketing',
-              'Social Media Marketing',
-              'Google Ads',
-              'Image Editing',
-              'Video Editing',
-              'Content Marketing',
-              'Meta Ads',
-              'Linkedin Marketing',
-              'Quick Commerce'
-            ].map((keyword, idx) => (
-              <span
-                key={idx}
-                className="text-[11px] font-medium tracking-wide text-ink/75 bg-white/70 hover:bg-maroon hover:text-white px-3 py-1 rounded-full border border-maroon/10 shadow-xs transition-colors duration-200"
-              >
-                {keyword}
-              </span>
-            ))}
+                {/* main frame */}
+                <div className="relative">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={showcase[heroIdx % showcase.length].id}
+                      initial={{ opacity: 0, y: 14, scale: 0.985 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: 0.5, ease: 'easeOut' }}
+                    >
+                      <HeroFrame project={showcase[heroIdx % showcase.length]} />
+                    </motion.div>
+                  </AnimatePresence>
+
+                  <motion.div
+                    animate={reduceMotion ? undefined : { y: [0, -7, 0] }}
+                    transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+                    className="absolute -left-4 md:-left-10 top-12 z-20 bg-white rounded-2xl shadow-[0_20px_40px_-15px_rgba(26,26,26,0.35)] border border-ink/5 px-4 py-3 flex items-center gap-3"
+                  >
+                    <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-maroon to-[#8F473C] text-white flex items-center justify-center"><Rocket size={17} /></span>
+                    <div className="leading-tight">
+                      <p className="text-sm font-bold text-ink">80+ Projects</p>
+                      <p className="text-[11px] text-ink/50">Delivered worldwide</p>
+                    </div>
+                  </motion.div>
+
+                  <motion.div
+                    animate={reduceMotion ? undefined : { y: [0, 7, 0] }}
+                    transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
+                    className="absolute -right-3 md:-right-6 top-[58%] z-20 bg-white rounded-2xl shadow-[0_20px_40px_-15px_rgba(26,26,26,0.35)] border border-ink/5 px-4 py-3"
+                  >
+                    <p className="text-amber-500 text-sm tracking-[0.2em] leading-none">★★★★★</p>
+                    <p className="text-xs font-semibold text-ink mt-1.5 flex items-center gap-1.5"><GoogleG size={13} />5.0 on Google</p>
+                  </motion.div>
+                </div>
+
+                {/* thumbnail pager */}
+                <div className="relative mt-5 flex items-center justify-center gap-3">
+                  {showcase.map((p, i) => {
+                    const active = i === heroIdx % showcase.length;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setHeroIdx(i)}
+                        aria-label={`Show ${p.title}`}
+                        className={`relative h-11 md:h-14 aspect-[16/10] rounded-lg overflow-hidden bg-white transition-all duration-300 ${active ? 'ring-2 ring-maroon ring-offset-2 ring-offset-[#FAF6F0] shadow-lg -translate-y-0.5' : 'opacity-55 hover:opacity-100 ring-1 ring-ink/10'}`}
+                      >
+                        <img src={p.image} alt="" className="w-full h-full object-cover object-top" loading="lazy" referrerPolicy="no-referrer" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </motion.div>
         </div>
       </section>
 
-      {/* Expertise Section */}
-      <section className="section-padding">
-        <div className="flex flex-col md:flex-row justify-between items-end mb-10 gap-4">
-          <div className="max-w-xl">
-            <h4 className="text-[10px] uppercase tracking-widest font-medium text-maroon mb-2">Our Expertise</h4>
-            <h2 className="text-4xl md:text-5xl font-serif leading-tight">Tailored Digital Solutions for Modern Brands</h2>
-          </div>
-          <Link to="/services" className="flex items-center gap-2 text-[10px] uppercase tracking-widest font-bold text-ink/60 hover:text-maroon transition-colors group">
-            Explore All Services <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-          </Link>
+      {/* Trusted brands: premium two-row logo marquee */}
+      <section className="relative overflow-hidden bg-white pt-10 pb-10 md:pt-12 md:pb-12">
+        <div className="max-w-7xl mx-auto px-6 md:px-12">
+          <SectionHeader
+            eyebrow="Our Clients"
+            title="Trusted by growing brands"
+            subtitle="From startups to established businesses, teams that trust Ascend with their digital presence."
+            className="mb-7 md:mb-8"
+          />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[
-            {
-              title: 'Web Development Agency',
-              desc: 'High-speed website development and mobile-responsive web design that prioritize speed, security, and scalability for your brand.',
-              icon: <Zap className="transition-colors duration-300" />,
-              image: WEB_IMAGE,
-              altText: 'Ascend Media Labs - Web Development Agency High-Speed Website Development'
-            },
-            {
-              title: 'Digital Marketing & SEO',
-              desc: 'Drive organic traffic, increase Google rankings, and maximize advertising ROI through targeted lead generation, Meta Ads, and Google Ads.',
-              icon: <Target className="transition-colors duration-300" />,
-              image: SEO_IMAGE,
-              altText: 'Ascend Media Labs - Digital Marketing Services, SEO Marketing and Google Ads'
-            },
-            {
-              title: 'UI/UX Branding & Media',
-              desc: 'Crafting iconic logos, premium UI/UX branding, and creative media including professional image editing and video editing.',
-              icon: <Palette className="transition-colors duration-300" />,
-              image: BRANDING_IMAGE,
-              altText: 'Ascend Media Labs - UI/UX Branding, Image Editing and Video Editing'
-            }
-          ].map((item, i) => (
-            <motion.div
-              key={i}
-              whileHover={{ y: -8 }}
-              className="bg-white/80 backdrop-blur-md p-6 md:p-8 rounded-2xl border border-white/80 shadow-sm hover:shadow-2xl hover:border-maroon/25 transition-all duration-500 group relative overflow-hidden"
-            >
-              {/* Animated Top Glow Accent Line */}
-              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-maroon/0 to-transparent group-hover:via-maroon/40 transition-all duration-500"></div>
+        <div className="relative">
+          <div className="absolute left-0 top-0 bottom-0 w-20 md:w-56 bg-gradient-to-r from-white via-white/80 to-transparent z-10 pointer-events-none" />
+          <div className="absolute right-0 top-0 bottom-0 w-20 md:w-56 bg-gradient-to-l from-white via-white/80 to-transparent z-10 pointer-events-none" />
 
-              <div className="w-12 h-12 bg-maroon/5 rounded-full flex items-center justify-center mb-6 group-hover:bg-maroon group-hover:text-white transition-colors duration-300">
-                {item.icon}
-              </div>
-              <h3 className="text-2xl font-serif mb-3 text-maroon group-hover:translate-x-1 transition-transform duration-300">{item.title}</h3>
-              <p className="text-sm text-ink/65 leading-relaxed mb-6">{item.desc}</p>
-              <div className="aspect-4/3 overflow-hidden rounded-xl mb-2 bg-cream-dark/10 p-2">
-                <img 
-                  src={item.image} 
-                  alt={item.altText} 
-                  className="w-full h-full object-contain object-center transition-transform duration-700 group-hover:scale-105" 
-                  referrerPolicy="no-referrer" 
-                />
-              </div>
+          {[brandRow].map((row, ri) => (
+            <motion.div
+              key={`${ri}-${isMobile ? 'm' : 'd'}`}
+              className="flex gap-4 md:gap-5 w-max py-2"
+              animate={reduceMotion ? undefined : { x: ['0%', '-50%'] }}
+              transition={{ duration: isMobile ? 40 : 70, repeat: Infinity, ease: 'linear' }}
+            >
+              {[...row, ...row].map((brand, i) => (
+                <div
+                  key={`${brand.id || brand.name}-${i}`}
+                  className="group shrink-0 w-[190px] h-[130px] md:w-[240px] md:h-[150px] rounded-2xl bg-white border border-ink/10 shadow-[0_14px_34px_-18px_rgba(26,26,26,0.3)] flex flex-col items-center justify-center gap-2.5 px-5 hover:border-maroon/40 hover:shadow-[0_24px_50px_-20px_rgba(180,95,82,0.55)] hover:-translate-y-1.5 transition-all duration-300"
+                >
+                  <div className="h-[56px] md:h-[76px] w-full flex items-center justify-center">
+                    <img
+                      src={brand.logo}
+                      alt={`${brand.name} - Ascend Media Labs Web Development & Digital Marketing Client`}
+                      className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                      loading="lazy"
+                    />
+                  </div>
+                  <p className="text-sm font-semibold text-ink/75 group-hover:text-maroon text-center w-full leading-tight line-clamp-1 transition-colors">{brand.name}</p>
+                </div>
+              ))}
             </motion.div>
           ))}
         </div>
       </section>
 
-      {/* Portfolio Section */}
-      <section className="bg-maroon text-white py-8 md:py-12">
-        <div className="max-w-7xl mx-auto px-6 md:px-12">
-          <div className="flex flex-col md:flex-row items-start md:items-end md:justify-between mb-8 gap-4">
-            <div>
-              <h4 className="text-xs uppercase tracking-[0.25em] font-semibold text-[#FDFBD4] mb-2">Selected Works</h4>
-              <h2 className="text-3xl md:text-5xl font-serif leading-tight">Our Portfolio</h2>
+      {/* Service keywords: slim ticker (keeps the SEO phrases, without the chip clutter) */}
+      <section className="relative overflow-hidden bg-[#161413] py-4" aria-label="Our services">
+        <div className="absolute left-0 top-0 bottom-0 w-16 md:w-48 bg-gradient-to-r from-[#161413] to-transparent z-10 pointer-events-none" />
+        <div className="absolute right-0 top-0 bottom-0 w-16 md:w-48 bg-gradient-to-l from-[#161413] to-transparent z-10 pointer-events-none" />
+        <motion.div
+          className="flex w-max items-center"
+          animate={reduceMotion ? undefined : { x: ['0%', '-50%'] }}
+          transition={{ duration: 80, repeat: Infinity, ease: 'linear' }}
+        >
+          {[0, 1].map((copy) => (
+            <div key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1}>
+              {[
+                'High-speed website development',
+                'Mobile-responsive web design',
+                'UI/UX branding',
+                'Targeted lead generation',
+                'Maximize advertising ROI',
+                'Drive organic traffic',
+                'Increase Google rankings',
+                'SEO Marketing',
+                'Social Media Marketing',
+                'Google Ads',
+                'Meta Ads',
+                'Image Editing',
+                'Video Editing',
+                'Content Marketing',
+                'Linkedin Marketing',
+                'Quick Commerce',
+                'Android App Development',
+                'iOS App Development',
+                'Edutech Courses'
+              ].map((keyword) => (
+                <span key={keyword} className="flex items-center whitespace-nowrap text-[13px] font-medium uppercase tracking-[0.16em] text-white/75">
+                  {keyword}
+                  <span className="mx-7 text-maroon" aria-hidden="true">✦</span>
+                </span>
+              ))}
             </div>
-            <Link to="/portfolio" className="flex items-center gap-2 text-xs uppercase tracking-widest font-bold text-white/70 hover:text-[#FDFBD4] transition-colors group">
-              View All Projects <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-            </Link>
-          </div>
+          ))}
+        </motion.div>
+      </section>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
-            {projects.slice(0, 3).map((project, i) => (
-              <motion.div
-                key={project.id || i}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.6, delay: i * 0.1 }}
-                className="group cursor-pointer bg-white/[0.04] backdrop-blur-lg p-4 md:p-6 rounded-2xl border border-white/10 shadow-2xl hover:bg-white/[0.08] hover:border-white/20 transition-all duration-500"
-              >
-                <a href={project.url} target="_blank" rel="noopener noreferrer" className="block">
-                  {/* Premium Browser Header Bar */}
-                  <div className="bg-slate-950/80 rounded-t-xl px-4 py-2.5 flex items-center justify-between border-b border-white/10">
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-red-500/80 inline-block"></span>
-                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80 inline-block"></span>
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 inline-block"></span>
-                    </div>
-                    <span className="text-xs text-white/50 truncate max-w-[220px] font-mono">{project.url.replace('https://', '')}</span>
-                    <span className="text-[10px] uppercase tracking-wider font-bold text-[#FDFBD4] bg-white/10 px-2 py-0.5 rounded">Live</span>
-                  </div>
+      {/* Expertise Section: full-width white band */}
+      <section className="bg-white">
+       <div className="section-padding">
+        <SectionHeader
+          eyebrow="Our Expertise"
+          title="Tailored digital solutions for modern brands"
+          subtitle="Everything you need to launch, grow and scale your brand online."
+          action={{ label: 'Explore all services', to: '/services' }}
+        />
 
-                  {/* Full Uncropped Screenshot Display - 100% width with zero side or vertical cropping */}
-                  <div className="w-full rounded-b-xl overflow-hidden relative bg-slate-900">
-                    <img
-                      src={project.image}
-                      alt={`${project.title} - Web Development Agency project by Ascend Media Labs`}
-                      className="w-full h-auto block object-contain transition-transform duration-700 group-hover:scale-[1.02]"
-                      referrerPolicy="no-referrer"
-                    />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center backdrop-blur-[2px]">
-                      <span className="bg-white text-maroon text-xs uppercase tracking-widest font-bold px-6 py-3 rounded-full shadow-2xl transform translate-y-2 group-hover:translate-y-0 transition-all duration-300 flex items-center gap-2">
-                        Visit Live Website <ArrowRight size={14} />
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Card Title & Category */}
-                  <div className="mt-4 px-1 flex items-center justify-between">
-                    <div>
-                      <h3 className="text-xl md:text-2xl font-serif group-hover:text-[#FDFBD4] transition-colors leading-tight">{project.title}</h3>
-                      <p className="text-xs uppercase tracking-widest font-semibold text-[#FDFBD4]/80 mt-1">{project.category}</p>
-                    </div>
-                    <span className="text-xs font-bold text-white/50 group-hover:text-[#FDFBD4] flex items-center gap-1 transition-colors">
-                      View <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-                    </span>
-                  </div>
-                </a>
-              </motion.div>
-            ))}
-          </div>
-        </div>
+        <ServiceStack />
+       </div>
       </section>
 
       {/* Google Reviews */}
       <GoogleReviews />
+      <FAQ />
+      <TeamSection />
 
-      {/* CTA Section */}
-      <section className="py-6 md:py-8 px-6 md:px-12 max-w-7xl mx-auto">
-        <div className="bg-maroon rounded-sm p-10 md:p-16 text-center text-white relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-full h-full opacity-10 pointer-events-none">
-            <div className="absolute -top-24 -left-24 w-96 h-96 bg-white rounded-full blur-3xl"></div>
-            <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-white rounded-full blur-3xl"></div>
-          </div>
-          <h2 className="text-3xl md:text-4xl font-serif mb-6 relative z-10">Ready to elevate your digital presence?</h2>
-          <p className="text-base text-white/80 mb-8 max-w-xl mx-auto relative z-10">Let's discuss how we can build something extraordinary together.</p>
-          <div className="flex flex-col sm:flex-row justify-center gap-4 relative z-10">
-            <Link to="/contact" className="bg-white text-maroon px-8 py-3.5 rounded-sm text-xs uppercase tracking-widest font-bold hover:bg-cream transition-all">
-              Enquiry Now
-            </Link>
-            <Link to="/contact" className="border border-white/30 text-white px-8 py-3.5 rounded-sm text-xs uppercase tracking-widest font-bold hover:bg-white/10 transition-all">
-              Book a Call
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Trusted Brands Section */}
-      <section className="section-padding bg-cream overflow-hidden">
-        <div className="text-center mb-10">
-          <h4 className="text-[10px] uppercase tracking-widest font-medium text-maroon mb-2">Trusted By</h4>
-          <h2 className="text-3xl md:text-4xl font-serif">Our Trusted Brands</h2>
-        </div>
-        
-        <div className="relative w-full overflow-hidden py-2">
-          {/* Subtle edge fade overlays for smooth aesthetics */}
-          <div className="absolute left-0 top-0 bottom-0 w-10 sm:w-20 md:w-28 bg-gradient-to-r from-cream to-transparent z-10 pointer-events-none" />
-          <div className="absolute right-0 top-0 bottom-0 w-10 sm:w-20 md:w-28 bg-gradient-to-l from-cream to-transparent z-10 pointer-events-none" />
-
-          <motion.div
-            key={isMobile ? 'mobile-brands' : 'desktop-brands'}
-            className="flex gap-6 sm:gap-8 md:gap-12 py-2 w-max"
-            animate={{ x: ['0%', '-50%'] }}
-            transition={{ 
-              duration: isMobile ? 24 : 36, 
-              repeat: Infinity, 
-              ease: 'linear' 
-            }}
-          >
-            {[...brands, ...brands].map((brand, index) => (
-              <div 
-                key={`${brand.id || brand.name}-${index}`} 
-                className="flex-shrink-0 flex flex-col items-center justify-center gap-2 sm:gap-3 min-w-[130px] sm:min-w-[170px] md:min-w-[220px]"
-              >
-                <div className="h-12 sm:h-16 md:h-20 flex items-center justify-center">
-                  <img 
-                    src={brand.logo} 
-                    alt={`${brand.name} - Ascend Media Labs Web Development & Digital Marketing Client`} 
-                    className="max-h-full max-w-full object-contain transition-all duration-300"
-                    loading="lazy"
-                  />
-                </div>
-                <p className="text-xs sm:text-sm md:text-base font-medium text-ink/70 text-center whitespace-nowrap">{brand.name}</p>
-              </div>
-            ))}
-          </motion.div>
-        </div>
-      </section>
     </div>
   );
 };
-
-const Palette = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.688-1.688h1.91c3.151 0 5.624-2.535 5.624-5.625C22 6.139 17.518 2 12 2z"/>
-  </svg>
-);
 
 export default Home;

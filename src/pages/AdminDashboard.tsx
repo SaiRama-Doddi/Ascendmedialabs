@@ -1830,7 +1830,7 @@ const AdminDashboard = () => {
 
                     <div className="flex flex-col gap-1.5">
                       <label className="text-[10px] uppercase tracking-widest font-bold text-ink/50">Official Email</label>
-                      <input type="text" defaultValue="reachus@ascendmedialabs.in" disabled className="bg-cream/40 border border-ink/10 rounded-sm py-2 px-3 text-xs text-ink/65 cursor-not-allowed" />
+                      <input type="text" defaultValue="reachus@ascendmedialabs.com" disabled className="bg-cream/40 border border-ink/10 rounded-sm py-2 px-3 text-xs text-ink/65 cursor-not-allowed" />
                     </div>
 
                     <div className="flex flex-col gap-1.5">
@@ -3002,7 +3002,7 @@ const AdminDashboard = () => {
                                     ) +
                                     `Best regards,\n` +
                                     `Ascend Media Labs\n` +
-                                    `reachus@ascendmedialabs.in | +91 76758 52618`
+                                    `reachus@ascendmedialabs.com | +91 76758 52618`
                                   );
                                   window.open(`mailto:${invoiceClientEmail || ''}?subject=${mailSubject}&body=${mailBody}`, '_blank');
                                 }}
@@ -3143,7 +3143,7 @@ const AdminDashboard = () => {
                                     </div>
                                   </div>
                                   <div className="text-[10px] text-ink/50 leading-normal mt-4">
-                                    <p>reachus@ascendmedialabs.in</p>
+                                    <p>reachus@ascendmedialabs.com</p>
                                     <p>+91 76758 52618</p>
                                     <p>Visakhapatnam</p>
                                   </div>
@@ -3326,7 +3326,7 @@ const AdminDashboard = () => {
                                   </div>
                                   <p className="flex items-center gap-1.5">
                                     <strong className="text-ink/85 font-semibold text-[10px] uppercase tracking-wider w-14">Email:</strong>
-                                    <span className="font-mono text-ink/90">reachus@ascendmedialabs.in</span>
+                                    <span className="font-mono text-ink/90">reachus@ascendmedialabs.com</span>
                                   </p>
                                   <p className="flex items-center gap-1.5">
                                     <strong className="text-ink/85 font-semibold text-[10px] uppercase tracking-wider w-14">Phone:</strong>

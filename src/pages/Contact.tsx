@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { Link } from 'react-router-dom';
 import { 
   Phone, 
   Mail, 
@@ -44,7 +45,15 @@ const SERVICES_LIST = [
   'General Inquiry'
 ];
 
+const GMAIL_URL = 'https://mail.google.com/mail/?view=cm&fs=1&to=reachus@ascendmedialabs.com';
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 26 },
+  show: (i: number = 0) => ({ opacity: 1, y: 0, transition: { duration: 0.6, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] as const } }),
+};
+
 const Contact = () => {
+  const reduce = useReducedMotion();
   const [formData, setFormData] = useState<FormValues>({
     name: '',
     email: '',
@@ -231,404 +240,219 @@ const Contact = () => {
     setServerError('');
   };
 
+  const inputCls = (name: keyof FormErrors) =>
+    `w-full rounded-xl border bg-white py-3 pl-10 pr-3 text-sm text-ink outline-none transition-all placeholder:text-ink/35 ${
+      touched[name] && errors[name]
+        ? 'border-red-400 bg-red-50/40 focus:border-red-500'
+        : 'border-ink/10 hover:border-ink/25 focus:border-maroon focus:ring-4 focus:ring-maroon/10'
+    }`;
+
+  const FieldMeta = ({ name, label }: { name: keyof FormErrors; label: string }) => (
+    <div className="mb-1.5 flex items-center justify-between">
+      <label className="text-[13px] font-semibold text-ink">
+        {label} <span className="text-maroon">*</span>
+      </label>
+      {touched[name] && !errors[name] && formData[name] && (
+        <span className="flex items-center gap-0.5 text-[11px] font-semibold text-emerald-600"><Check size={11} /> Valid</span>
+      )}
+    </div>
+  );
+  const FieldError = ({ name }: { name: keyof FormErrors }) =>
+    touched[name] && errors[name] ? (
+      <span className="mt-1.5 flex items-center gap-1 text-[11px] text-red-600"><AlertCircle size={11} className="shrink-0" /> {errors[name]}</span>
+    ) : null;
+
   return (
-    <div className="pt-20 md:pt-24 pb-6 md:pb-8 bg-gradient-to-b from-[#FDFBF7] via-[#F8F4EE] to-[#F3EEE5] min-h-[calc(100vh-4rem)] flex items-center justify-center">
-      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-10">
-        
-        {/* Unified 2-Column Responsive Layout Fitting Full Viewport */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-          
-          {/* LEFT COLUMN: Studio Concierge & Strategy Call (5 Cols) */}
-          <motion.div
-            initial={{ opacity: 0, x: -15 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="lg:col-span-5 flex flex-col gap-4 justify-between"
-          >
-            {/* Direct Studio Channels Card */}
-            <div className="bg-white/95 backdrop-blur-md border border-maroon/10 rounded-2xl p-5 sm:p-6 shadow-lg shadow-maroon/5 flex flex-col gap-4 relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-36 h-36 bg-maroon/5 rounded-full blur-2xl pointer-events-none -mr-8 -mt-8" />
-              
-              <div className="border-b border-ink/10 pb-3 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] uppercase tracking-[0.25em] font-bold text-maroon block mb-0.5">
-                    Studio Atelier
-                  </span>
-                  <h3 className="text-xl font-serif text-ink font-bold">Contact Concierge</h3>
-                </div>
-                <div className="text-[10px] text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 font-medium flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Live Support
-                </div>
+    <div className="overflow-x-clip">
+      {/* ───────── Header ───────── */}
+      <section className="relative bg-cream">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-60"
+          style={{ backgroundImage: 'radial-gradient(rgba(26,26,26,0.10) 1px, transparent 1px)', backgroundSize: '26px 26px', maskImage: 'linear-gradient(to bottom, black 50%, transparent)', WebkitMaskImage: 'linear-gradient(to bottom, black 50%, transparent)' }}
+        />
+        <motion.div aria-hidden className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-maroon/25 blur-3xl" animate={reduce ? undefined : { x: [0, 40, 0], y: [0, 30, 0] }} transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }} />
+        <motion.div aria-hidden className="pointer-events-none absolute top-0 right-0 h-80 w-80 rounded-full bg-[#E49A8B]/30 blur-3xl" animate={reduce ? undefined : { x: [0, -40, 0], y: [0, 30, 0] }} transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }} />
+
+        <div className="relative mx-auto max-w-7xl px-6 pb-6 pt-32 md:px-12 md:pb-8 md:pt-36">
+          <motion.div variants={fadeUp} initial="hidden" animate="show" className="inline-flex items-center gap-2 rounded-full border border-maroon/20 bg-white/70 px-4 py-1.5 text-xs font-semibold text-maroon backdrop-blur">
+            <Sparkles size={14} /> Contact us
+          </motion.div>
+          <motion.h1 variants={fadeUp} custom={1} initial="hidden" animate="show" className="mt-4 text-3xl font-semibold leading-[1.1] tracking-tight text-ink sm:text-4xl md:whitespace-nowrap md:text-[clamp(1.6rem,calc((100vw-7.5rem)/19),3.4rem)]">
+            Let's build something <span className="bg-gradient-to-r from-[#C9695A] to-[#8F473C] bg-clip-text text-transparent">great together.</span>
+          </motion.h1>
+          <motion.p variants={fadeUp} custom={2} initial="hidden" animate="show" className="mt-3 max-w-xl text-base text-ink/60 md:text-lg">
+            Tell us about your project and we'll reply within 2–4 hours.
+          </motion.p>
+        </div>
+      </section>
+
+      {/* ───────── Content ───────── */}
+      <section className="bg-cream">
+        <div className="mx-auto grid max-w-7xl gap-5 px-6 pb-10 md:px-12 md:pb-14 lg:grid-cols-12 lg:gap-6">
+          {/* LEFT: info */}
+          <motion.div variants={fadeUp} initial="hidden" animate="show" custom={3} className="flex flex-col gap-5 lg:col-span-5">
+            <div className="relative overflow-hidden rounded-[1.75rem] bg-[#131110] p-6 text-white md:p-7">
+              <motion.div aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-maroon/50 blur-3xl" animate={reduce ? undefined : { scale: [1, 1.15, 1] }} transition={{ duration: 8, repeat: Infinity }} />
+              <div className="relative flex items-center justify-between">
+                <h2 className="text-xl font-semibold md:text-2xl">Get in touch</h2>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white/85">
+                  <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" /></span>
+                  Live support
+                </span>
               </div>
 
-              {/* Contact Channels */}
-              <div className="flex flex-col gap-3">
-                {/* Direct Phone */}
-                <a
-                  href="tel:+917675852618"
-                  className="group flex items-center gap-3.5 p-3 rounded-xl border border-ink/5 hover:border-maroon/20 bg-[#FAF7F2]/60 hover:bg-white transition-all duration-200 hover:shadow-sm"
-                >
-                  <div className="w-9 h-9 rounded-lg bg-maroon/10 group-hover:bg-maroon text-maroon group-hover:text-white flex items-center justify-center transition-colors shrink-0">
-                    <Phone size={16} />
-                  </div>
-                  <div className="flex flex-col leading-tight">
-                    <span className="text-[9px] uppercase tracking-wider font-bold text-ink/50">Direct Phone / WhatsApp</span>
-                    <span className="text-sm font-sans font-bold tracking-tight text-ink group-hover:text-maroon transition-colors mt-0.5">
-                      +91 76758 52618
-                    </span>
-                  </div>
-                </a>
-
-                {/* Email Address */}
-                <a
-                  href="mailto:reachus@ascendmedialabs.in"
-                  className="group flex items-center gap-3.5 p-3 rounded-xl border border-ink/5 hover:border-maroon/20 bg-[#FAF7F2]/60 hover:bg-white transition-all duration-200 hover:shadow-sm"
-                >
-                  <div className="w-9 h-9 rounded-lg bg-maroon/10 group-hover:bg-maroon text-maroon group-hover:text-white flex items-center justify-center transition-colors shrink-0">
-                    <Mail size={16} />
-                  </div>
-                  <div className="flex flex-col leading-tight">
-                    <span className="text-[9px] uppercase tracking-wider font-bold text-ink/50">Official Email</span>
-                    <span className="text-sm font-sans font-semibold text-ink group-hover:text-maroon transition-colors break-all mt-0.5">
-                      reachus@ascendmedialabs.in
-                    </span>
-                  </div>
-                </a>
-
-                {/* Location */}
-                <div className="flex items-center gap-3.5 p-3 rounded-xl border border-ink/5 bg-[#FAF7F2]/60">
-                  <div className="w-9 h-9 rounded-lg bg-maroon/10 text-maroon flex items-center justify-center shrink-0">
-                    <MapPin size={16} />
-                  </div>
-                  <div className="flex flex-col leading-tight">
-                    <span className="text-[9px] uppercase tracking-wider font-bold text-ink/50">Studio Headquarters</span>
-                    <span className="text-xs font-sans font-semibold text-ink mt-0.5">Visakhapatnam, AP, India</span>
-                  </div>
-                </div>
+              <div className="relative mt-5 space-y-2.5">
+                {[
+                  { icon: <Phone size={18} />, label: 'Call / WhatsApp', value: '+91 76758 52618', href: 'tel:+917675852618', external: false },
+                  { icon: <Mail size={18} />, label: 'Email', value: 'reachus@ascendmedialabs.com', href: GMAIL_URL, external: true },
+                  { icon: <MapPin size={18} />, label: 'Studio', value: 'Visakhapatnam, Andhra Pradesh, India', href: '', external: false },
+                ].map((c) => {
+                  const inner = (
+                    <>
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#C9695A] to-[#8F473C] text-white">{c.icon}</span>
+                      <span className="min-w-0">
+                        <span className="block text-[11px] font-medium text-white/50">{c.label}</span>
+                        <span className="block break-words text-[15px] font-semibold">{c.value}</span>
+                      </span>
+                    </>
+                  );
+                  const cls = 'flex items-center gap-3.5 rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 transition-colors';
+                  return c.href ? (
+                    <a key={c.label} href={c.href} target={c.external ? '_blank' : undefined} rel={c.external ? 'noopener noreferrer' : undefined} className={`${cls} hover:bg-white/[0.12]`}>{inner}</a>
+                  ) : (
+                    <div key={c.label} className={cls}>{inner}</div>
+                  );
+                })}
               </div>
 
-              {/* Working Hours */}
-              <div className="pt-2 border-t border-ink/5 flex items-center justify-between text-[11px] text-ink/60">
-                <span className="flex items-center gap-1">
-                  <Clock size={12} className="text-maroon" /> Mon – Sat: 9:00 AM – 7:00 PM
-                </span>
-                <span className="flex items-center gap-1 text-emerald-800 font-medium">
-                  <ShieldCheck size={12} className="text-emerald-600" /> Confidential
-                </span>
+              <div className="relative mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-white/60">
+                <span className="flex items-center gap-1.5"><Clock size={13} className="text-[#E49A8B]" /> Mon – Sat, 9:00 AM – 7:00 PM</span>
+                <span className="flex items-center gap-1.5 text-emerald-300"><ShieldCheck size={13} /> Confidential</span>
               </div>
             </div>
 
-            {/* Strategy Call Booking Card */}
-            <div className="bg-gradient-to-br from-maroon via-[#7B192A] to-[#60111F] rounded-2xl p-5 sm:p-6 text-white shadow-xl shadow-maroon/20 relative overflow-hidden flex flex-col justify-between">
-              <div className="absolute -right-6 -bottom-6 w-32 h-32 bg-white/10 rounded-full blur-xl pointer-events-none" />
-              
-              <div>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-white/15 backdrop-blur-md rounded-full text-[9px] font-bold uppercase tracking-widest text-amber-300 mb-2">
-                  <Calendar size={11} /> 1-on-1 Strategy Session
-                </div>
-                <h3 className="text-lg font-serif font-bold text-white mb-1.5 leading-snug">
-                  Prefer a 30-Minute Call?
-                </h3>
-                <p className="text-xs text-white/80 leading-relaxed mb-4">
-                  Book a direct roadmap session on our calendar with our technical lead.
-                </p>
-              </div>
-
-              <a
-                href="https://calendly.com/prasannaofficial1712/30min"
-                target="_blank"
-                rel="noreferrer"
-                className="w-full bg-white text-maroon hover:bg-cream py-3 rounded-xl text-[11px] uppercase tracking-widest font-bold transition-all shadow-md flex items-center justify-center gap-2 group hover:scale-[1.01]"
-              >
-                <span>Book Strategy Call</span>
-                <ArrowRight size={13} className="group-hover:translate-x-1 transition-transform" />
+            <div className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#C9695A] to-[#8F473C] p-6 text-white md:p-7">
+              <div aria-hidden className="pointer-events-none absolute -bottom-10 -right-10 h-40 w-40 rounded-full bg-white/15 blur-2xl" />
+              <span className="relative inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[11px] font-semibold"><Calendar size={12} /> 1-on-1 strategy session</span>
+              <h3 className="relative mt-3 text-xl font-semibold">Prefer a 30-minute call?</h3>
+              <p className="relative mt-1.5 text-sm text-white/80">Book a direct roadmap session on our calendar with our technical lead.</p>
+              <a href="https://calendly.com/prasannaofficial1712/30min" target="_blank" rel="noreferrer" className="group relative mt-5 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-maroon transition-transform hover:-translate-y-0.5">
+                Book strategy call <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
               </a>
             </div>
           </motion.div>
 
-          {/* RIGHT COLUMN: Compact Bespoke Inquiry Form Card (7 Cols) */}
-          <motion.div
-            initial={{ opacity: 0, x: 15 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="lg:col-span-7"
-          >
-            <div className="bg-white border border-maroon/10 rounded-2xl p-6 sm:p-7 md:p-8 shadow-2xl shadow-maroon/5 relative overflow-hidden h-full flex flex-col justify-between">
-              
-              {/* Form Title */}
-              <div className="mb-4">
-                <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
-                  <span className="text-[10px] uppercase tracking-[0.25em] font-bold text-maroon">
-                    Direct Atelier Inquiry
-                  </span>
-                  <span className="text-[10px] text-ink/50 font-medium">
-                    * Required fields
-                  </span>
+          {/* RIGHT: form */}
+          <motion.div variants={fadeUp} initial="hidden" animate="show" custom={4} className="lg:col-span-7">
+            <div className="relative h-full overflow-hidden rounded-[1.75rem] border border-ink/10 bg-white p-6 shadow-[0_40px_80px_-50px_rgba(143,71,60,0.5)] md:p-8">
+              <div className="mb-5 flex items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-semibold text-ink md:text-2xl">Send us a message</h2>
+                  <p className="mt-1 text-sm text-ink/55">Fields marked <span className="text-maroon">*</span> are required.</p>
                 </div>
-                <h2 className="text-xl sm:text-2xl font-serif text-ink font-bold">
-                  Send a Message
-                </h2>
               </div>
 
-              {/* Server Error Alert */}
               {serverError && (
-                <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-800 rounded-xl flex items-center gap-2.5 text-xs animate-shake">
-                  <AlertCircle size={15} className="text-red-600 shrink-0" />
+                <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+                  <AlertCircle size={15} className="shrink-0 text-red-600" />
                   <span>{serverError}</span>
                 </div>
               )}
 
-              {/* Success View */}
               <AnimatePresence mode="wait">
                 {isSubmitted ? (
-                  <motion.div
-                    key="success-screen"
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    className="py-8 px-4 flex flex-col items-center text-center my-auto"
-                  >
-                    <div className="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-4 shadow-md">
-                      <CheckCircle2 size={32} className="stroke-[2.5]" />
-                    </div>
-                    <h3 className="text-xl sm:text-2xl font-serif text-ink mb-2 font-bold">
-                      Inquiry Received Successfully!
-                    </h3>
-                    <p className="text-xs sm:text-sm text-ink/70 max-w-md mb-6 leading-relaxed">
-                      Thank you, <strong className="text-ink">{formData.name}</strong>. Our lead consultant will review your inquiry and connect with you at <strong className="text-ink">{formData.email}</strong>.
+                  <motion.div key="success-screen" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="flex flex-col items-center px-4 py-10 text-center">
+                    <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 shadow-md"><CheckCircle2 size={34} className="stroke-[2.5]" /></div>
+                    <h3 className="text-xl font-semibold text-ink md:text-2xl">Inquiry received!</h3>
+                    <p className="mt-2 max-w-md text-sm leading-relaxed text-ink/65">
+                      Thank you, <strong className="text-ink">{formData.name}</strong>. Our team will review your inquiry and connect with you at <strong className="text-ink">{formData.email}</strong>.
                     </p>
-
-                    <div className="flex flex-col sm:flex-row gap-2.5 w-full max-w-xs">
-                      <button
-                        onClick={handleResetForm}
-                        className="flex-1 bg-maroon text-white py-3 px-5 rounded-xl text-[11px] uppercase tracking-widest font-bold hover:bg-maroon/90 transition-all shadow-md cursor-pointer"
-                      >
-                        New Inquiry
-                      </button>
-                      <a
-                        href={`https://wa.me/917675852618?text=${encodeURIComponent(`Hi Ascend Media Labs, I just submitted an inquiry for ${formData.service}. My name is ${formData.name}.`)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 px-5 rounded-xl text-[11px] uppercase tracking-widest font-bold transition-all shadow-md flex items-center justify-center gap-1.5"
-                      >
-                        <span>WhatsApp</span>
-                      </a>
+                    <div className="mt-6 flex w-full max-w-xs flex-col gap-2.5 sm:flex-row">
+                      <button onClick={handleResetForm} className="flex-1 cursor-pointer rounded-full bg-gradient-to-r from-[#C9695A] to-[#8F473C] px-5 py-3 text-sm font-semibold text-white">New inquiry</button>
+                      <a href={`https://wa.me/917675852618?text=${encodeURIComponent(`Hi Ascend Media Labs, I just submitted an inquiry for ${formData.service}. My name is ${formData.name}.`)}`} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center rounded-full bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700">WhatsApp</a>
                     </div>
                   </motion.div>
                 ) : (
                   <form key="contact-form" onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-                    
-                    {/* Service Selection Pills */}
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-[10px] uppercase tracking-wider font-bold text-ink/65 flex items-center gap-1">
-                        <Sparkles size={11} className="text-maroon" /> Select Service
-                      </label>
-                      <div className="flex flex-wrap gap-1.5">
+                    {/* Service */}
+                    <div>
+                      <label className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink"><Sparkles size={13} className="text-maroon" /> I'm interested in</label>
+                      <div className="flex flex-wrap gap-2">
                         {SERVICES_LIST.map((srv) => {
-                          const isSelected = formData.service === srv;
+                          const sel = formData.service === srv;
                           return (
                             <button
                               key={srv}
                               type="button"
                               onClick={() => setFormData((prev) => ({ ...prev, service: srv }))}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 flex items-center gap-1 cursor-pointer ${
-                                isSelected
-                                  ? 'bg-maroon text-white shadow-xs font-semibold'
-                                  : 'bg-[#FAF6F0] text-ink/75 hover:bg-[#F3ECE0] hover:text-ink border border-ink/5'
-                              }`}
+                              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-all ${sel ? 'border-transparent bg-gradient-to-r from-[#C9695A] to-[#8F473C] text-white shadow-[0_10px_22px_-12px_rgba(143,71,60,0.9)]' : 'border-ink/10 bg-white text-ink/70 hover:border-maroon/40 hover:text-maroon'}`}
                             >
-                              {isSelected && <Check size={11} className="stroke-[3]" />}
-                              <span>{srv}</span>
+                              {sel && <Check size={13} className="stroke-[3]" />}
+                              {srv}
                             </button>
                           );
                         })}
                       </div>
                     </div>
 
-                    {/* Name & Email Row */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      
-                      {/* Full Name */}
-                      <div className="flex flex-col gap-1">
-                        <div className="flex justify-between items-center">
-                          <label className="text-[10px] uppercase tracking-wider font-bold text-ink/65">
-                            Full Name <span className="text-maroon">*</span>
-                          </label>
-                          {touched.name && !errors.name && formData.name && (
-                            <span className="text-emerald-600 text-[9px] font-bold flex items-center gap-0.5">
-                              <Check size={10} /> Valid
-                            </span>
-                          )}
-                        </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <FieldMeta name="name" label="Full name" />
                         <div className="relative">
-                          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink/40">
-                            <User size={15} />
-                          </div>
-                          <input
-                            type="text"
-                            name="name"
-                            value={formData.name}
-                            onChange={handleChange}
-                            onBlur={handleBlur}
-                            placeholder="Your name"
-                            className={`w-full pl-9 pr-3 py-2.5 bg-[#FAF7F2]/60 rounded-xl text-xs sm:text-sm text-ink placeholder:text-ink/35 border transition-all outline-none ${
-                              touched.name && errors.name
-                                ? 'border-red-400 bg-red-50/30 focus:border-red-500'
-                                : 'border-ink/15 focus:border-maroon focus:bg-white focus:ring-1 focus:ring-maroon/20'
-                            }`}
-                          />
+                          <User size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/35" />
+                          <input type="text" name="name" value={formData.name} onChange={handleChange} onBlur={handleBlur} placeholder="Your name" className={inputCls('name')} />
                         </div>
-                        {touched.name && errors.name && (
-                          <span className="text-[10px] text-red-600 flex items-center gap-1">
-                            <AlertCircle size={10} className="shrink-0" /> {errors.name}
-                          </span>
-                        )}
+                        <FieldError name="name" />
                       </div>
-
-                      {/* Email Address */}
-                      <div className="flex flex-col gap-1">
-                        <div className="flex justify-between items-center">
-                          <label className="text-[10px] uppercase tracking-wider font-bold text-ink/65">
-                            Work Email <span className="text-maroon">*</span>
-                          </label>
-                          {touched.email && !errors.email && formData.email && (
-                            <span className="text-emerald-600 text-[9px] font-bold flex items-center gap-0.5">
-                              <Check size={10} /> Valid
-                            </span>
-                          )}
-                        </div>
+                      <div>
+                        <FieldMeta name="email" label="Email" />
                         <div className="relative">
-                          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink/40">
-                            <Mail size={15} />
-                          </div>
-                          <input
-                            type="email"
-                            name="email"
-                            value={formData.email}
-                            onChange={handleChange}
-                            onBlur={handleBlur}
-                            placeholder="email@address.com"
-                            className={`w-full pl-9 pr-3 py-2.5 bg-[#FAF7F2]/60 rounded-xl text-xs sm:text-sm text-ink placeholder:text-ink/35 border transition-all outline-none ${
-                              touched.email && errors.email
-                                ? 'border-red-400 bg-red-50/30 focus:border-red-500'
-                                : 'border-ink/15 focus:border-maroon focus:bg-white focus:ring-1 focus:ring-maroon/20'
-                            }`}
-                          />
+                          <Mail size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/35" />
+                          <input type="email" name="email" value={formData.email} onChange={handleChange} onBlur={handleBlur} placeholder="you@company.com" className={inputCls('email')} />
                         </div>
-                        {touched.email && errors.email && (
-                          <span className="text-[10px] text-red-600 flex items-center gap-1">
-                            <AlertCircle size={10} className="shrink-0" /> {errors.email}
-                          </span>
-                        )}
+                        <FieldError name="email" />
                       </div>
                     </div>
 
-                    {/* Phone Number (Strictly Digits Only) */}
-                    <div className="flex flex-col gap-1">
-                      <div className="flex justify-between items-center">
-                        <label className="text-[10px] uppercase tracking-wider font-bold text-ink/65">
-                          Phone Number <span className="text-maroon">*</span>
-                        </label>
-                        {touched.phone && !errors.phone && formData.phone && (
-                          <span className="text-emerald-600 text-[9px] font-bold flex items-center gap-0.5">
-                            <Check size={10} /> Valid
-                          </span>
-                        )}
-                      </div>
+                    <div>
+                      <FieldMeta name="phone" label="Phone number" />
                       <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink/40">
-                          <Phone size={15} />
-                        </div>
-                        <input
-                          type="tel"
-                          inputMode="tel"
-                          pattern="[0-9+]*"
-                          maxLength={15}
-                          name="phone"
-                          value={formData.phone}
-                          onChange={handleChange}
-                          onKeyDown={handlePhoneKeyDown}
-                          onBlur={handleBlur}
-                          placeholder="+91 98765 43210 (digits only)"
-                          className={`w-full pl-9 pr-3 py-2.5 bg-[#FAF7F2]/60 rounded-xl text-xs sm:text-sm text-ink placeholder:text-ink/35 border font-sans transition-all outline-none ${
-                            touched.phone && errors.phone
-                              ? 'border-red-400 bg-red-50/30 focus:border-red-500'
-                              : 'border-ink/15 focus:border-maroon focus:bg-white focus:ring-1 focus:ring-maroon/20'
-                          }`}
-                        />
+                        <Phone size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/35" />
+                        <input type="tel" inputMode="tel" pattern="[0-9+]*" maxLength={15} name="phone" value={formData.phone} onChange={handleChange} onKeyDown={handlePhoneKeyDown} onBlur={handleBlur} placeholder="+91 98765 43210" className={inputCls('phone')} />
                       </div>
-                      {touched.phone && errors.phone && (
-                        <span className="text-[10px] text-red-600 flex items-center gap-1">
-                          <AlertCircle size={10} className="shrink-0" /> {errors.phone}
-                        </span>
-                      )}
+                      <FieldError name="phone" />
                     </div>
 
-                    {/* Message */}
-                    <div className="flex flex-col gap-1">
-                      <div className="flex justify-between items-center">
-                        <label className="text-[10px] uppercase tracking-wider font-bold text-ink/65">
-                          Message <span className="text-maroon">*</span>
-                        </label>
-                        <span className={`text-[9px] font-mono ${formData.message.length >= 10 ? 'text-ink/50' : 'text-amber-700'}`}>
+                    <div>
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <label className="text-[13px] font-semibold text-ink">Message <span className="text-maroon">*</span></label>
+                        <span className={`text-[11px] ${formData.message.length >= 10 ? 'text-ink/45' : 'text-amber-700'}`}>
                           {formData.message.length} chars {formData.message.length < 10 ? '(min 10)' : ''}
                         </span>
                       </div>
                       <div className="relative">
-                        <div className="absolute top-2.5 left-3 pointer-events-none text-ink/40">
-                          <MessageSquare size={15} />
-                        </div>
-                        <textarea
-                          rows={3}
-                          name="message"
-                          value={formData.message}
-                          onChange={handleChange}
-                          onBlur={handleBlur}
-                          placeholder="How can we help you?"
-                          className={`w-full pl-9 pr-3 py-2 bg-[#FAF7F2]/60 rounded-xl text-xs sm:text-sm text-ink placeholder:text-ink/35 border transition-all outline-none resize-none ${
-                            touched.message && errors.message
-                              ? 'border-red-400 bg-red-50/30 focus:border-red-500'
-                              : 'border-ink/15 focus:border-maroon focus:bg-white focus:ring-1 focus:ring-maroon/20'
-                          }`}
-                        />
+                        <MessageSquare size={16} className="pointer-events-none absolute left-3.5 top-3.5 text-ink/35" />
+                        <textarea rows={4} name="message" value={formData.message} onChange={handleChange} onBlur={handleBlur} placeholder="Tell us about your project..." className={`${inputCls('message')} resize-none`} />
                       </div>
-                      {touched.message && errors.message && (
-                        <span className="text-[10px] text-red-600 flex items-center gap-1">
-                          <AlertCircle size={10} className="shrink-0" /> {errors.message}
-                        </span>
-                      )}
+                      <FieldError name="message" />
                     </div>
 
-                    {/* Submit Button */}
-                    <div className="pt-1">
-                      <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="w-full bg-gradient-to-r from-maroon via-[#8B2032] to-maroon text-white py-3.5 px-6 rounded-xl text-[11px] uppercase tracking-[0.2em] font-bold hover:brightness-110 active:scale-[0.99] disabled:opacity-60 transition-all shadow-lg shadow-maroon/20 flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        {isSubmitting ? (
-                          <>
-                            <Loader2 size={15} className="animate-spin text-white" />
-                            <span>Sending Inquiry...</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>Send Message</span>
-                            <Send size={14} />
-                          </>
-                        )}
-                      </button>
-                    </div>
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="group inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#C9695A] to-[#8F473C] px-7 py-4 text-sm font-semibold text-white shadow-[0_16px_34px_-12px_rgba(143,71,60,0.8)] transition-all hover:-translate-y-0.5 disabled:opacity-60"
+                    >
+                      {isSubmitting ? (<><Loader2 size={16} className="animate-spin" /> Sending...</>) : (<>Send message <Send size={15} className="transition-transform group-hover:translate-x-1" /></>)}
+                    </button>
 
-                    <p className="text-[10px] text-center text-ink/45">
-                      🔒 Guaranteed 100% confidential. Replies sent within 2–4 hours.
-                    </p>
+                    <p className="flex items-center justify-center gap-1.5 text-center text-xs text-ink/50"><ShieldCheck size={13} className="text-emerald-600" /> 100% confidential. We reply within 2–4 hours.</p>
                   </form>
                 )}
               </AnimatePresence>
             </div>
           </motion.div>
         </div>
-
-      </div>
+      </section>
     </div>
   );
 };

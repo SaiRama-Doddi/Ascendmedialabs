@@ -206,8 +206,8 @@ const GoogleReviews = () => {
   };
 
   return (
-    <section className="py-6 md:py-10 bg-[#F4F6FB] px-4 md:px-10">
-      <div className="max-w-7xl mx-auto">
+    <section className="py-6 md:py-10 bg-[#F4F6FB]">
+      <div className="max-w-7xl mx-auto px-6 md:px-12">
         {/* Elfsight Live Widget Container */}
         {elfsightWidgetId ? (
           <div className="rounded-3xl overflow-hidden shadow-xs bg-white p-2 md:p-6 border border-slate-200/60">
