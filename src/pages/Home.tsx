@@ -136,8 +136,8 @@ const Home = () => {
             ))}
           </div>
           {/* soft veil: strongest on the text side so the copy always reads cleanly */}
-          <div className="absolute inset-0 bg-[#FAF6F0]/55" />
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,#FAF6F0_0%,rgba(250,246,240,0.92)_32%,rgba(250,246,240,0.35)_62%,rgba(250,246,240,0.1)_100%)]" />
+          <div className="absolute inset-0 bg-[#FAF6F0]/90 lg:bg-[#FAF6F0]/55" />
+          <div className="absolute inset-0 hidden lg:block bg-[linear-gradient(90deg,#FAF6F0_0%,rgba(250,246,240,0.92)_32%,rgba(250,246,240,0.35)_62%,rgba(250,246,240,0.1)_100%)]" />
           <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#FAF6F0] to-transparent" />
           <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#FAF6F0] to-transparent" />
         </div>
@@ -155,13 +155,13 @@ const Home = () => {
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              className="inline-flex items-center gap-2.5 mb-5 pl-2 pr-4 py-1.5 rounded-full bg-white border border-ink/10 shadow-sm text-xs font-semibold text-ink/70"
+              className="inline-flex items-center gap-2.5 mb-5 pl-2 pr-2 sm:pr-4 py-1.5 rounded-full bg-white border border-ink/10 shadow-sm text-xs font-semibold text-ink/70"
             >
               <span className="flex items-center gap-1.5 bg-maroon/10 text-maroon px-2.5 py-0.5 rounded-full">
                 <span className="relative flex h-1.5 w-1.5"><span className="absolute inline-flex h-full w-full rounded-full bg-maroon opacity-60 animate-ping" /><span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-maroon" /></span>
                 Open for projects
               </span>
-              Web · SEO · Performance Marketing
+              <span className="hidden sm:inline">Web · SEO · Performance Marketing</span>
             </motion.div>
 
             <motion.h1
@@ -407,8 +407,8 @@ const Home = () => {
 
       {/* Google Reviews */}
       <GoogleReviews />
-      <FAQ />
       <TeamSection />
+      <FAQ />
 
     </div>
   );

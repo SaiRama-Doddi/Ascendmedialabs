@@ -72,8 +72,11 @@
 
 /* Justified paragraphs across the public site (admin excluded).
    :where() keeps specificity at zero so utilities like text-center still win. */
-:where(.site-justify) p {
-  text-align: justify;
-  text-justify: inter-word;
-  hyphens: auto;
+/* Justified only on larger screens: on narrow phones it leaves big word gaps. */
+@media (min-width: 768px) {
+  :where(.site-justify) p {
+    text-align: justify;
+    text-justify: inter-word;
+    hyphens: auto;
+  }
 }
