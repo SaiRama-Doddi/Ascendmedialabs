@@ -37,6 +37,9 @@ const PageWrapper = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
+// edutech.ascendmedialabs.com serves the same app, but opens straight on the Edutech page.
+const IS_EDUTECH_HOST = typeof window !== 'undefined' && window.location.hostname.startsWith('edutech.');
+
 function AppRoutes() {
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
@@ -49,7 +52,7 @@ function AppRoutes() {
         <main className="grow">
           <AnimatePresence mode="wait">
             <Routes location={location}>
-              <Route path="/" element={<PageWrapper><Home /></PageWrapper>} />
+              <Route path="/" element={<PageWrapper>{IS_EDUTECH_HOST ? <Edutech /> : <Home />}</PageWrapper>} />
               <Route path="/about" element={<PageWrapper><About /></PageWrapper>} />
               <Route path="/services" element={<PageWrapper><Services /></PageWrapper>} />
               <Route path="/services/:slug" element={<PageWrapper><ServiceDetail /></PageWrapper>} />
