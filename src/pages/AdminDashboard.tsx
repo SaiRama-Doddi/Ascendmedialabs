@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { auth, db } from '../firebase';
+import { db } from '../firebase';
+import { auth } from '../firebaseAuth';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { portfolioService, ClientProjectFinancial, PaymentInstallment, Expense } from '../services/portfolioService';
 import { Project, Brand, LOGO } from '../constants';

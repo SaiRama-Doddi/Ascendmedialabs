@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { auth } from '../firebase';
+import { auth } from '../firebaseAuth';
 import { signInWithEmailAndPassword, onAuthStateChanged } from 'firebase/auth';
 import { motion } from 'motion/react';
 import { ArrowRight, Lock, Mail, AlertCircle, RefreshCw } from 'lucide-react';

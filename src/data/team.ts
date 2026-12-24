@@ -1,6 +1,6 @@
-import prasanna from '../assets/team/prasanna.jpg';
-import sairama from '../assets/team/sairama.jpg';
-import prasanth from '../assets/team/prasanth.png';
+import prasanna from '../assets/team/prasanna.webp';
+import sairama from '../assets/team/sairama.webp';
+import prasanth from '../assets/team/prasanth.webp';
 
 // To use real photos: put the image in src/assets/team/ (jpg/png/webp),
 // then change the import above to that file. Portrait (4:5) photos look best.

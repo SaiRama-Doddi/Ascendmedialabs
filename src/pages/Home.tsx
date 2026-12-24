@@ -1,13 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { ArrowRight, Rocket } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PROJECTS, Project, TRUSTED_BRANDS, Brand } from '../constants';
-import GoogleReviews from '../components/GoogleReviews';
+const GoogleReviews = lazy(() => import('../components/GoogleReviews'));
 import SectionHeader from '../components/SectionHeader';
-import FAQ from '../components/FAQ';
-import TeamSection from '../components/TeamSection';
-import ServiceStack from '../components/ServiceStack';
+const FAQ = lazy(() => import('../components/FAQ'));
+const TeamSection = lazy(() => import('../components/TeamSection'));
+const ServiceStack = lazy(() => import('../components/ServiceStack'));
 import { portfolioService } from '../services/portfolioService';
 
 // Official Google "G" mark (four brand colours)
@@ -401,14 +401,16 @@ const Home = () => {
           action={{ label: 'Explore all services', to: '/services' }}
         />
 
-        <ServiceStack />
+        <Suspense fallback={<div className="min-h-[40vh]" />}><ServiceStack /></Suspense>
        </div>
       </section>
 
       {/* Google Reviews */}
-      <GoogleReviews />
-      <TeamSection />
-      <FAQ />
+      <Suspense fallback={<div className="min-h-[40vh]" />}>
+        <GoogleReviews />
+        <TeamSection />
+        <FAQ />
+      </Suspense>
 
     </div>
   );

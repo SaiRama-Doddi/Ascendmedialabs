@@ -2,12 +2,12 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { Play, Heart, Megaphone, Award, GraduationCap, Check, Star, Search, Bell, Zap, MousePointer2, Sparkles } from 'lucide-react';
 
-import desiImg from '../assets/desi.png';
-import khushiImg from '../assets/khushi.png';
-import inizioImg from '../assets/inizio.png';
-import brandKitImg from '../assets/images/branding.jpeg';
-import littleLogo from '../assets/brands/little.png';
-import scynexLogo from '../assets/brands/scynex_.png';
+import desiImg from '../assets/desi.webp';
+import khushiImg from '../assets/khushi.webp';
+import inizioImg from '../assets/inizio.webp';
+import brandKitImg from '../assets/images/branding.webp';
+import littleLogo from '../assets/brands/little.webp';
+import scynexLogo from '../assets/brands/scynex_.webp';
 import { LOGO } from '../constants';
 
 const G = 'bg-gradient-to-br from-[#C9695A] to-[#8F473C]';

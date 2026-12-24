@@ -1,17 +1,17 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
-import About from './pages/About';
-import Services from './pages/Services';
-import ServiceDetail from './pages/ServiceDetail';
-import Edutech from './pages/Edutech';
-import CourseDetail from './pages/CourseDetail';
-import Portfolio from './pages/Portfolio';
-import Contact from './pages/Contact';
-import AdminLogin from './pages/AdminLogin';
-import AdminDashboard from './pages/AdminDashboard';
+const About = lazy(() => import('./pages/About'));
+const Services = lazy(() => import('./pages/Services'));
+const ServiceDetail = lazy(() => import('./pages/ServiceDetail'));
+const Edutech = lazy(() => import('./pages/Edutech'));
+const CourseDetail = lazy(() => import('./pages/CourseDetail'));
+const Portfolio = lazy(() => import('./pages/Portfolio'));
+const Contact = lazy(() => import('./pages/Contact'));
+const AdminLogin = lazy(() => import('./pages/AdminLogin'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 import { motion, AnimatePresence } from 'motion/react';
 import FloatingActions from './components/FloatingActions';
 import { IS_EDUTECH_HOST } from './constants';
@@ -49,6 +49,7 @@ function AppRoutes() {
       <div className={`min-h-screen flex flex-col ${isAdminRoute ? "" : "site-justify"}`}>
         {!isAdminRoute && <Navbar />}
         <main className="grow">
+          <Suspense fallback={<div className="min-h-[60vh]" />}>
           <AnimatePresence mode="wait">
             <Routes location={location}>
               <Route path="/" element={<PageWrapper>{IS_EDUTECH_HOST ? <Edutech /> : <Home />}</PageWrapper>} />
@@ -63,6 +64,7 @@ function AppRoutes() {
               <Route path="/admin" element={<PageWrapper><AdminDashboard /></PageWrapper>} />
             </Routes>
           </AnimatePresence>
+          </Suspense>
         </main>
 
         {!isAdminRoute && <FloatingActions />}

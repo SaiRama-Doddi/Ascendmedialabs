@@ -24,11 +24,11 @@ export interface Testimonial {
   photo: string;
 }
 
-import logoMain from './assets/images/logo-main.png';
-import about1 from './assets/images/about1.png';
-import webImage from './assets/images/web.jpeg';
-import seoImage from './assets/images/seo.jpeg';
-import brandingImage from './assets/images/branding.jpeg';
+import logoMain from './assets/images/logo-main.webp';
+import about1 from './assets/images/about1.webp';
+import webImage from './assets/images/web.webp';
+import seoImage from './assets/images/seo.webp';
+import brandingImage from './assets/images/branding.webp';
 
 export const LOGO = logoMain;
 export const ABOUT_IMAGE = about1;
@@ -93,11 +93,11 @@ export const SERVICES: Service[] = [
   }
 ];
 
-import inizioImage from './assets/inizio.png';
-import desiImage from './assets/desi.png';
-import gomunchzImage from './assets/gomunchz.png';
-import khushiImage from './assets/khushi.png';
-import royalStandardImage from './assets/images/royal-standard-pub.png';
+import inizioImage from './assets/inizio.webp';
+import desiImage from './assets/desi.webp';
+import gomunchzImage from './assets/gomunchz.webp';
+import khushiImage from './assets/khushi.webp';
+import royalStandardImage from './assets/images/royal-standard-pub.webp';
 
 export const PROJECTS: Project[] = [
   {
@@ -194,8 +194,8 @@ export const TESTIMONIALS: Testimonial[] = [
   }
 ];
 
-import littleLogo from './assets/brands/little.png';
-import scynexLogo from './assets/brands/scynex_.png';
+import littleLogo from './assets/brands/little.webp';
+import scynexLogo from './assets/brands/scynex_.webp';
 
 export interface Brand {
   id: string;
