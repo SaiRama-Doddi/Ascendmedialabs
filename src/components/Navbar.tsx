@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link as RouterLink, useLocation } from 'react-router-dom';
+import { SmartLink as Link } from './SmartLink';
 import { Menu, X, ArrowUpRight, ChevronDown, ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence, useScroll, useSpring } from 'motion/react';
 import { LOGO, EDUTECH_URL, IS_EDUTECH_HOST } from '../constants';
@@ -69,8 +70,10 @@ const Navbar = () => {
               const onEdutechHome = IS_EDUTECH_HOST && location.pathname === '/';
               const isActive = onEdutechHome ? link.path === EDUTECH_URL : isServices ? location.pathname.startsWith('/services') : location.pathname === link.path;
               const highlighted = hoveredPath ? hoveredPath === link.path : isActive;
-              const LinkTag: any = link.external ? 'a' : Link;
-              const linkProps = link.external ? { href: link.path, target: '_blank', rel: 'noopener noreferrer' } : { to: link.path };
+              // On the edutech subdomain the Edutech link just stays here (same tab)
+              const edutechHere = IS_EDUTECH_HOST && link.external;
+              const LinkTag: any = edutechHere ? RouterLink : link.external ? 'a' : Link;
+              const linkProps = edutechHere ? { to: '/' } : link.external ? { href: link.path, target: '_blank', rel: 'noopener noreferrer' } : { to: link.path };
               const linkEl = (
                 <LinkTag
                   {...linkProps}
@@ -213,8 +216,9 @@ const Navbar = () => {
                       </div>
                     );
                   }
-                  const MTag: any = link.external ? 'a' : Link;
-                  const mProps = link.external ? { href: link.path, target: '_blank', rel: 'noopener noreferrer' } : { to: link.path };
+                  const edutechHere = IS_EDUTECH_HOST && link.external;
+                  const MTag: any = edutechHere ? RouterLink : link.external ? 'a' : Link;
+                  const mProps = edutechHere ? { to: '/' } : link.external ? { href: link.path, target: '_blank', rel: 'noopener noreferrer' } : { to: link.path };
                   return (
                     <MTag
                       key={link.name}
@@ -224,7 +228,7 @@ const Navbar = () => {
                       }`}
                     >
                       {link.name}
-                      {link.external ? <ArrowUpRight size={16} className="text-ink/40" /> : isActive && <span className="h-1.5 w-1.5 rounded-full bg-maroon" />}
+                      {link.external && !edutechHere ? <ArrowUpRight size={16} className="text-ink/40" /> : isActive && <span className="h-1.5 w-1.5 rounded-full bg-maroon" />}
                     </MTag>
                   );
                 })}

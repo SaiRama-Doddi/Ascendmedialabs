@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { SmartLink as Link } from './SmartLink';
 import { Instagram, Linkedin, Facebook, Phone, Mail, MapPin, Clock, ArrowUpRight } from 'lucide-react';
 import { LOGO, EDUTECH_URL } from '../constants';
 

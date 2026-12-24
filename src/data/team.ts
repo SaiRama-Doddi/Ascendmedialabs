@@ -9,16 +9,20 @@ export interface TeamMember {
   role: string;
   qualification: string;
   experience: string;
+  years: string;
+  focus: string;
   image: string;
   /** Zoom the photo in (1 = none). Origin is near the face. */
   zoom?: number;
   origin?: string;
   /** CSS object-position for the photo (default: top centre). */
   position?: string;
+  /** CSS filter to brighten a dull photo. */
+  filter?: string;
 }
 
 export const TEAM: TeamMember[] = [
-  { name: 'Prasanna Kumar Panda', role: 'Managing Director', qualification: 'MCA', experience: '5+ yrs · Full-Stack & App Developer', image: prasanna, position: '0% 0%' },
-  { name: 'Sai Rama Doddi', role: 'Founder', qualification: 'MSc (Computer Science)', experience: '5+ yrs · Full-Stack Developer', image: sairama, zoom: 1.45, origin: '50% 52%' },
-  { name: 'Prasanth Patro', role: 'Head of Growth & Digital Marketing', qualification: 'MBA', experience: '8 yrs of experience', image: prasanth, zoom: 1.4, origin: '50% 40%' },
+  { name: 'Prasanna Kumar Panda', role: 'Managing Director', qualification: 'MCA', experience: '5+ yrs · Full-Stack & App Developer', years: '5+ yrs', focus: 'Full-Stack & App Developer', image: prasanna },
+  { name: 'Sai Rama Doddi', role: 'Founder', qualification: 'MSc (Computer Science)', experience: '5+ yrs · Full-Stack & App Developer', years: '5+ yrs', focus: 'Full-Stack & App Developer', image: sairama, position: '50% 30%', filter: 'brightness(1.16) contrast(1.05) saturate(1.08)' },
+  { name: 'Prasanth Patro', role: 'Head of Growth & Digital Marketing', qualification: 'MBA', experience: '8+ yrs experience in Digital Marketing', years: '8+ yrs', focus: 'Digital Marketing', image: prasanth, position: '50% 44%' },
 ];

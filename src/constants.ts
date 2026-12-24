@@ -37,6 +37,7 @@ export const SEO_IMAGE = seoImage;
 export const BRANDING_IMAGE = brandingImage;
 
 export const EDUTECH_URL = 'https://edutech.ascendmedialabs.com/';
+export const MAIN_URL = 'https://ascendmedialabs.com';
 // True when the app is served from the edutech.* subdomain (it opens on the Edutech page).
 export const IS_EDUTECH_HOST = typeof window !== 'undefined' && window.location.hostname.startsWith('edutech.');
 
