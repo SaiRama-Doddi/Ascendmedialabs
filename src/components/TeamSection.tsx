@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
+import { GraduationCap } from 'lucide-react';
 import { TEAM } from '../data/team';
 
 const fadeUp = {
@@ -59,6 +60,10 @@ const TeamSection = () => (
               <div className="absolute inset-x-2 bottom-2 rounded-xl border border-white/20 bg-white/15 p-2.5 backdrop-blur-md sm:inset-x-3 sm:bottom-3 sm:p-3">
                 <h3 className="text-[11px] font-semibold leading-snug text-white sm:text-sm md:text-[15px]">{m.name}</h3>
                 <p className="mt-0.5 text-[10px] leading-snug text-white/75 sm:text-xs">{m.role}</p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/15 pt-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[9px] font-semibold text-white sm:text-[10.5px]"><GraduationCap size={11} />{m.qualification}</span>
+                  <span className="hidden text-[10.5px] text-white/70 sm:inline">{m.experience}</span>
+                </div>
               </div>
             </div>
           </motion.div>

@@ -7,6 +7,8 @@ import prasanth from '../assets/team/prasanth.png';
 export interface TeamMember {
   name: string;
   role: string;
+  qualification: string;
+  experience: string;
   image: string;
   /** Zoom the photo in (1 = none). Origin is near the face. */
   zoom?: number;
@@ -16,7 +18,7 @@ export interface TeamMember {
 }
 
 export const TEAM: TeamMember[] = [
-  { name: 'Prasanna Kumar Panda', role: 'Managing Director', image: prasanna, position: '0% 0%' },
-  { name: 'Sai Rama Doddi', role: 'Founder', image: sairama, zoom: 1.45, origin: '50% 52%' },
-  { name: 'Prasanth Patro', role: 'Head of Growth & Digital Marketing', image: prasanth, zoom: 1.4, origin: '50% 40%' },
+  { name: 'Prasanna Kumar Panda', role: 'Managing Director', qualification: 'MCA', experience: '5+ yrs · Full-Stack & App Developer', image: prasanna, position: '0% 0%' },
+  { name: 'Sai Rama Doddi', role: 'Founder', qualification: 'MSc (Computer Science)', experience: '5+ yrs · Full-Stack Developer', image: sairama, zoom: 1.45, origin: '50% 52%' },
+  { name: 'Prasanth Patro', role: 'Head of Growth & Digital Marketing', qualification: 'MBA', experience: '8 yrs of experience', image: prasanth, zoom: 1.4, origin: '50% 40%' },
 ];
