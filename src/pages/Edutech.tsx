@@ -1,4 +1,5 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { 
   Code2, 
@@ -31,149 +32,9 @@ import {
 } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import { db } from '../firebase';
-import { TEAM } from '../data/team';
 import { collection, addDoc } from 'firebase/firestore';
 
-interface Course {
-  id: string;
-  title: string;
-  category: 'web' | 'ai' | 'cloud' | 'cyber' | 'core';
-  description: string;
-  duration: string;
-  level: string;
-  mode: string;
-  icon: React.ReactNode;
-  popular?: boolean;
-  topics: string[];
-}
-
-const COURSES: Course[] = [
-  {
-    id: 'frontend-web',
-    title: 'Frontend Web Engineering',
-    category: 'web',
-    description: 'Master frontend architecture from scratch. Build pixel-perfect interfaces using HTML5, CSS3, ES6 JavaScript, React 19, and Tailwind CSS.',
-    duration: '12 Weeks',
-    level: 'Beginner to Intermediate',
-    mode: 'Online Live & Classroom',
-    icon: <Code2 size={24} className="text-[#4285F4]" />,
-    popular: true,
-    topics: ['HTML5 Semantic Elements & SEO', 'CSS3 Flexbox, Grid & Animations', 'Modern ES6+ JavaScript & APIs', 'React 19 Hooks & State Management', 'Tailwind CSS & Responsive Layouts', 'Git, GitHub & Netlify/Vercel Deployment']
-  },
-  {
-    id: 'backend-web',
-    title: 'Backend Web Engineering',
-    category: 'web',
-    description: 'Build scalable, secure servers and API gateways. Master Node.js, Express, middleware engineering, JWT authentication, and server setups.',
-    duration: '12 Weeks',
-    level: 'Intermediate',
-    mode: 'Online Live',
-    icon: <Cpu size={24} className="text-[#EA4335]" />,
-    topics: ['Node.js Event Loop & File Systems', 'Express Server & RESTful APIs', 'JWT & Secure User Authentication', 'Middlewares, Cors & Error Handling', 'Postman Testing & API Documentation', 'Heroku, Render & AWS EC2 Deployments']
-  },
-  {
-    id: 'database-systems',
-    title: 'Database Systems & SQL Engineering',
-    category: 'core',
-    description: 'Master relational and document database architectures. Learn schema design, index optimization, SQL scripting, and MongoDB aggregations.',
-    duration: '8 Weeks',
-    level: 'Beginner to Intermediate',
-    mode: 'Online Live',
-    icon: <Database size={24} className="text-[#FBBC05]" />,
-    topics: ['Relational DBs (PostgreSQL & MySQL)', 'SQL Queries, Joins & Subqueries', 'NoSQL DBs (MongoDB Document Model)', 'Indexes, Performance Tuning & Views', 'Transactions, ACID Properties & Security', 'Database Backup, Restore & Scaling']
-  },
-  {
-    id: 'fullstack-web',
-    title: 'Full-Stack Web Engineering',
-    category: 'web',
-    description: 'Master modern full-stack development. Integrate client frontends with backend APIs and cloud deployment pipelines in one program.',
-    duration: '16 Weeks',
-    level: 'Beginner to Advanced',
-    mode: 'Online Live & Classroom',
-    icon: <Code2 size={24} className="text-[#4285F4]" />,
-    popular: true,
-    topics: ['React 19 & TypeScript', 'Next.js 15 App Router', 'Node.js & Express API', 'MongoDB & PostgreSQL', 'Tailwind CSS & Motion', 'Vercel & AWS Deployment']
-  },
-  {
-    id: 'python-ai',
-    title: 'Python, AI & Data Science',
-    category: 'ai',
-    description: 'Dive deep into Artificial Intelligence, Machine Learning models, Neural Networks, and Generative AI application development with Python.',
-    duration: '16 Weeks',
-    level: 'Intermediate',
-    mode: 'Online Live',
-    icon: <BrainCircuit size={24} className="text-[#34A853]" />,
-    popular: true,
-    topics: ['Python Data Stack (Pandas/NumPy)', 'Machine Learning Algorithms', 'Deep Learning & PyTorch', 'Generative AI & LLM APIs', 'Computer Vision & NLP', 'Model Deployment & MLOps']
-  },
-  {
-    id: 'java-fullstack',
-    title: 'Java Full Stack & Microservices',
-    category: 'core',
-    description: 'Build enterprise-grade software architecture using Java 21, Spring Boot 3, Microservices, and scalable RESTful API design.',
-    duration: '16 Weeks',
-    level: 'Intermediate to Advanced',
-    mode: 'Classroom & Online',
-    icon: <Cpu size={24} className="text-[#EA4335]" />,
-    topics: ['Java 21 Core & Multithreading', 'Spring Boot 3 & Spring Security', 'Hibernate & JPA Persistence', 'Microservices & Docker', 'Apache Kafka & Redis', 'System Design & REST APIs']
-  },
-  {
-    id: 'cloud-devops',
-    title: 'Cloud Computing & DevOps',
-    category: 'cloud',
-    description: 'Learn infrastructure as code, container orchestration, and continuous integration/continuous deployment across AWS and Azure cloud.',
-    duration: '12 Weeks',
-    level: 'Intermediate',
-    mode: 'Online Live',
-    icon: <Cloud size={24} className="text-[#FBBC05]" />,
-    topics: ['AWS Core Services (EC2, S3, RDS)', 'Docker & Containerization', 'Kubernetes Cluster Ops', 'Terraform Infrastructure', 'CI/CD Pipelines (GitHub Actions)', 'Linux Admin & Bash Scripting']
-  },
-  {
-    id: 'cyber-security',
-    title: 'Cyber Security & Ethical Hacking',
-    category: 'cyber',
-    description: 'Master offensive and defensive security strategies, network penetration testing, web app vulnerability assessment, and threat response.',
-    duration: '12 Weeks',
-    level: 'Beginner to Intermediate',
-    mode: 'Classroom & Online',
-    icon: <ShieldCheck size={24} className="text-[#4285F4]" />,
-    topics: ['Network Security & Wireshark', 'Web App Security (OWASP Top 10)', 'Metasploit & Penetration Testing', 'SOC Operations & Incident Handling', 'Cryptography & Linux Security', 'CEH Exam Preparation']
-  },
-  {
-    id: 'dsa-system-design',
-    title: 'Data Structures & Algorithms (DSA)',
-    category: 'core',
-    description: 'Crack top tech company coding interviews. Master problem solving with DSA patterns and High-Level / Low-Level System Design.',
-    duration: '10 Weeks',
-    level: 'All Levels',
-    mode: 'Online Live',
-    icon: <Database size={24} className="text-[#34A853]" />,
-    popular: true,
-    topics: ['Arrays, HashMaps & Two Pointers', 'Trees, Graphs & BFS/DFS', 'Dynamic Programming Patterns', '300+ LeetCode Solved Problems', 'Low-Level System Design (LLD)', 'High-Level System Design (HLD)']
-  },
-  {
-    id: 'ui-ux-design',
-    title: 'UI/UX Design & Frontend Art',
-    category: 'web',
-    description: 'Learn modern visual design, wireframing, prototyping in Figma, user research, and converting designs into perfect interfaces.',
-    duration: '10 Weeks',
-    level: 'Beginner',
-    mode: 'Classroom & Online',
-    icon: <Palette size={24} className="text-[#EA4335]" />,
-    topics: ['Figma Design Masterclass', 'Wireframing & User Flows', 'Design Systems & Tokens', 'Micro-Animations & Interaction', 'Responsive UI Layouts', 'HTML5/CSS3 & React Styling']
-  },
-  {
-    id: 'data-analytics',
-    title: 'Data Analytics & Business Intelligence',
-    category: 'ai',
-    description: 'Transform raw data into actionable business insights using Advanced SQL, Power BI, Python for Data Analysis, and Excel modeling.',
-    duration: '10 Weeks',
-    level: 'Beginner',
-    mode: 'Online Live',
-    icon: <Database size={24} className="text-[#FBBC05]" />,
-    topics: ['Advanced SQL Querying', 'Power BI Dashboarding', 'Python Data Cleaning', 'Excel Data Modeling', 'Statistical Analysis', 'Business Insight Reporting']
-  }
-];
+import { COURSES } from '../data/courses';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 26 },
@@ -241,6 +102,18 @@ const Edutech = () => {
   });
 
   const scrollToForm = () => registrationFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  // Arriving from a course page (/edutech?course=<id>): preselect that course and jump to the form
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const wanted = COURSES.find((c) => c.id === searchParams.get('course'));
+    if (wanted) {
+      setSelectedCourse(wanted.title);
+      setTimeout(() => registrationFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleWhatsAppEnquiry = (courseTitle?: string) => {
     const targetCourse = courseTitle || selectedCourse;
@@ -350,7 +223,7 @@ const Edutech = () => {
             </motion.div>
           </div>
 
-          {/* Classroom visual */}
+          {/* Programs visual */}
           <div className="relative lg:col-span-6">
             <motion.div
               initial={{ opacity: 0, y: 30 }}
@@ -358,74 +231,66 @@ const Edutech = () => {
               transition={{ duration: 0.9, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
               className="relative mx-auto max-w-xl overflow-hidden rounded-[2rem] border border-white/80 bg-white p-4 shadow-[0_50px_90px_-45px_rgba(143,71,60,0.7)] sm:p-5"
             >
-              <div className="flex items-center justify-between px-1 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#C9695A] to-[#8F473C] text-white"><GraduationCap size={18} /></span>
-                  <div className="leading-tight">
-                    <p className="text-sm font-semibold text-ink">Full-Stack Web Engineering</p>
-                    <p className="text-[11px] text-ink/50">Live classroom session</p>
-                  </div>
+              <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-maroon/15 blur-3xl" />
+              <div className="relative flex items-center gap-3 px-1 pb-4">
+                <motion.span
+                  animate={reduce ? undefined : { rotate: [-6, 6, -6] }}
+                  transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+                  className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#C9695A] to-[#8F473C] text-white shadow-[0_16px_30px_-12px_rgba(143,71,60,0.9)]"
+                >
+                  <GraduationCap size={30} />
+                </motion.span>
+                <div className="leading-tight">
+                  <p className="text-lg font-semibold text-ink">Ascend Edutech</p>
+                  <p className="text-xs text-ink/50">Computer Science Academy · Programs</p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 text-[11px] font-bold text-red-600">
-                  <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-70" /><span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" /></span>
-                  LIVE
-                </span>
               </div>
 
-              {/* video tiles */}
-              <div className="grid grid-cols-3 grid-rows-2 gap-2.5">
-                <div className="relative col-span-2 row-span-2 overflow-hidden rounded-2xl bg-[#131110]">
-                  <div className="h-full w-full" style={{ transform: `scale(${TEAM[1].zoom ?? 1})`, transformOrigin: TEAM[1].origin ?? '50% 0%' }}>
-                    <img src={TEAM[1].image} alt="Mentor teaching a live class" className="aspect-[4/3] h-full w-full object-cover" style={{ objectPosition: TEAM[1].position ?? '50% 0%' }} />
-                  </div>
-                  <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#131110]/70 via-transparent to-transparent" />
-                  <span className="absolute bottom-2.5 left-2.5 rounded-lg bg-white/20 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">Mentor</span>
-                </div>
+              <div className="relative space-y-2.5">
+                {['fullstack-web', 'python-ai', 'cloud-devops', 'cyber-security', 'dsa-system-design'].map((id, i) => {
+                  const c = COURSES.find((x) => x.id === id)!;
+                  return (
+                    <motion.button
+                      key={c.id}
+                      type="button"
+                      onClick={() => navigate(`/edutech/${c.id}`)}
+                      initial={{ opacity: 0, x: 24 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: 0.5 + i * 0.12, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                      className="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border border-ink/10 bg-cream/70 p-3 text-left transition-all hover:-translate-y-0.5 hover:border-maroon/30 hover:bg-white hover:shadow-[0_18px_34px_-22px_rgba(143,71,60,0.6)]"
+                    >
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#C9695A] to-[#8F473C] text-white [&_svg]:!text-white">{c.icon}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-ink">{c.title}</span>
+                        <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink/50"><Clock size={11} className="text-maroon" />{c.duration} · {c.mode}</span>
+                      </span>
+                      <ChevronRight size={18} className="shrink-0 text-ink/30 transition-all group-hover:translate-x-1 group-hover:text-maroon" />
+                    </motion.button>
+                  );
+                })}
+              </div>
+
+              <div className="relative mt-4 flex flex-wrap gap-2 border-t border-ink/5 pt-4">
                 {[
-                  { n: 'A', c: 'from-[#C9695A] to-[#8F473C]' },
-                  { n: 'R', c: 'from-[#E49A8B] to-[#C9695A]' },
-                ].map((st, i) => (
-                  <div key={st.n} className={`relative flex items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br ${st.c}`}>
-                    <span className="text-2xl font-semibold text-white/90">{st.n}</span>
-                    <span className="absolute bottom-1.5 left-2 text-[10px] font-medium text-white/80">Student {i + 1}</span>
-                  </div>
+                  { i: <Video size={13} />, t: 'Live training' },
+                  { i: <Laptop size={13} />, t: 'Internships' },
+                  { i: <Award size={13} />, t: 'Certification' },
+                ].map((c) => (
+                  <span key={c.t} className="inline-flex items-center gap-1.5 rounded-full bg-maroon/10 px-3 py-1.5 text-[11px] font-semibold text-maroon">{c.i}{c.t}</span>
                 ))}
-              </div>
-
-              {/* lesson progress */}
-              <div className="mt-3 rounded-2xl bg-cream p-3.5">
-                <div className="mb-2.5 flex items-center justify-between text-[11px] font-semibold text-ink/60">
-                  <span className="inline-flex items-center gap-1.5"><BookOpen size={12} className="text-maroon" /> Today's lesson</span>
-                  <span className="text-maroon">React Hooks & State</span>
-                </div>
-                <div className="space-y-2">
-                  {[
-                    { t: 'HTML5 & CSS3', done: true },
-                    { t: 'JavaScript ES6+', done: true },
-                    { t: 'React 19', done: false },
-                  ].map((m) => (
-                    <div key={m.t} className="flex items-center gap-2.5 text-xs font-medium text-ink/75">
-                      <span className={`flex h-5 w-5 items-center justify-center rounded-full ${m.done ? 'bg-emerald-500 text-white' : 'border-2 border-maroon/40'}`}>{m.done && <Check size={11} />}</span>
-                      <span className="flex-1">{m.t}</span>
-                      {!m.done && (
-                        <span className="h-1.5 w-20 overflow-hidden rounded-full bg-ink/10"><motion.span className="block h-full rounded-full bg-gradient-to-r from-[#C9695A] to-[#E49A8B]" initial={{ width: 0 }} animate={{ width: '62%' }} transition={{ duration: 1.6, delay: 1.2, ease: 'easeOut' }} /></span>
-                      )}
-                    </div>
-                  ))}
-                </div>
               </div>
             </motion.div>
 
-            <Float className="absolute -right-2 -top-4 hidden sm:block md:-right-8" delay={0.3}>
+            <Float className="absolute -right-2 -top-5 hidden sm:block md:-right-8" delay={0.3}>
               <div className="flex items-center gap-3 rounded-2xl border border-white/80 bg-white px-4 py-3 shadow-[0_24px_44px_-20px_rgba(143,71,60,0.55)]">
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#E3C26B] to-[#B8892B] text-white"><Award size={22} /></span>
                 <span className="leading-tight"><span className="block text-sm font-semibold text-ink">Certificate</span><span className="block text-[11px] text-ink/50">of completion</span></span>
               </div>
             </Float>
-            <Float className="absolute -left-2 top-[42%] hidden sm:block md:-left-8" delay={1} duration={6}>
+            <Float className="absolute -left-2 top-[46%] hidden sm:block md:-left-9" delay={1} duration={6}>
               <div className="flex items-center gap-2.5 rounded-2xl border border-white/80 bg-white px-4 py-2.5 shadow-[0_24px_44px_-20px_rgba(143,71,60,0.55)]">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#C9695A] to-[#8F473C] text-white"><Laptop size={16} /></span>
-                <span className="text-xs font-semibold text-ink">Real projects</span>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#C9695A] to-[#8F473C] text-white"><BookOpen size={16} /></span>
+                <span className="text-xs font-semibold text-ink">Industry-ready syllabus</span>
               </div>
             </Float>
             <Float className="absolute -bottom-5 right-6 hidden sm:block md:right-12" delay={1.5} duration={5.5}>
@@ -555,9 +420,12 @@ const Edutech = () => {
                       </button>
                     )}
 
-                    <div className="relative mt-auto flex items-center gap-2.5 pt-6">
-                      <button onClick={() => handleCourseRegisterClick(course.title)} className="group/btn inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#C9695A] to-[#8F473C] py-3 text-sm font-semibold text-white shadow-[0_12px_26px_-12px_rgba(143,71,60,0.85)] transition-transform hover:-translate-y-0.5">
-                        Register <ChevronRight size={15} className="transition-transform group-hover/btn:translate-x-0.5" />
+                    <div className="relative mt-auto flex items-center gap-2 pt-6">
+                      <Link to={`/edutech/${course.id}`} className="group/btn inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#C9695A] to-[#8F473C] py-3 text-sm font-semibold text-white shadow-[0_12px_26px_-12px_rgba(143,71,60,0.85)] transition-transform hover:-translate-y-0.5">
+                        View details <ChevronRight size={15} className="transition-transform group-hover/btn:translate-x-0.5" />
+                      </Link>
+                      <button onClick={() => handleCourseRegisterClick(course.title)} className="inline-flex cursor-pointer items-center justify-center rounded-full border border-maroon/30 bg-white px-4 py-3 text-sm font-semibold text-maroon transition-colors hover:bg-maroon hover:text-white">
+                        Register
                       </button>
                       <button onClick={() => handleWhatsAppEnquiry(course.title)} title="Enquire on WhatsApp" className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#25D366] text-white transition-transform hover:-translate-y-0.5">
                         <FaWhatsapp size={19} />

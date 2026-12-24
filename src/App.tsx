@@ -7,6 +7,7 @@ import About from './pages/About';
 import Services from './pages/Services';
 import ServiceDetail from './pages/ServiceDetail';
 import Edutech from './pages/Edutech';
+import CourseDetail from './pages/CourseDetail';
 import Portfolio from './pages/Portfolio';
 import Contact from './pages/Contact';
 import AdminLogin from './pages/AdminLogin';
@@ -55,6 +56,7 @@ function AppRoutes() {
               <Route path="/services" element={<PageWrapper><Services /></PageWrapper>} />
               <Route path="/services/:slug" element={<PageWrapper><ServiceDetail /></PageWrapper>} />
               <Route path="/edutech" element={<PageWrapper><Edutech /></PageWrapper>} />
+              <Route path="/edutech/:id" element={<PageWrapper><CourseDetail /></PageWrapper>} />
               <Route path="/portfolio" element={<PageWrapper><Portfolio /></PageWrapper>} />
               <Route path="/contact" element={<PageWrapper><Contact /></PageWrapper>} />
               <Route path="/admin/login" element={<PageWrapper><AdminLogin /></PageWrapper>} />
