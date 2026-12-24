@@ -13,6 +13,7 @@ import AdminLogin from './pages/AdminLogin';
 import AdminDashboard from './pages/AdminDashboard';
 import { motion, AnimatePresence } from 'motion/react';
 import FloatingActions from './components/FloatingActions';
+import { IS_EDUTECH_HOST } from './constants';
 
 const ScrollToTop = () => {
   const { pathname } = useLocation();
@@ -36,9 +37,6 @@ const PageWrapper = ({ children }: { children: React.ReactNode }) => {
     </motion.div>
   );
 };
-
-// edutech.ascendmedialabs.com serves the same app, but opens straight on the Edutech page.
-const IS_EDUTECH_HOST = typeof window !== 'undefined' && window.location.hostname.startsWith('edutech.');
 
 function AppRoutes() {
   const location = useLocation();

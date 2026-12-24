@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X, ArrowUpRight, ChevronDown, ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence, useScroll, useSpring } from 'motion/react';
-import { LOGO, EDUTECH_URL } from '../constants';
+import { LOGO, EDUTECH_URL, IS_EDUTECH_HOST } from '../constants';
 import { SERVICE_DETAILS } from '../data/serviceDetails';
 import { SERVICE_ICONS } from '../pages/ServiceDetail';
 
@@ -66,7 +66,8 @@ const Navbar = () => {
           <div className="hidden md:flex items-center gap-0.5 relative" onMouseLeave={() => setHoveredPath(null)}>
             {navLinks.map((link) => {
               const isServices = link.path === '/services';
-              const isActive = isServices ? location.pathname.startsWith('/services') : location.pathname === link.path;
+              const onEdutechHome = IS_EDUTECH_HOST && location.pathname === '/';
+              const isActive = onEdutechHome ? link.path === EDUTECH_URL : isServices ? location.pathname.startsWith('/services') : location.pathname === link.path;
               const highlighted = hoveredPath ? hoveredPath === link.path : isActive;
               const LinkTag: any = link.external ? 'a' : Link;
               const linkProps = link.external ? { href: link.path, target: '_blank', rel: 'noopener noreferrer' } : { to: link.path };
@@ -186,7 +187,8 @@ const Navbar = () => {
               <div className="flex flex-col">
                 {navLinks.map((link) => {
                   const isServices = link.path === '/services';
-                  const isActive = isServices ? location.pathname.startsWith('/services') : location.pathname === link.path;
+                  const onEdutechHome = IS_EDUTECH_HOST && location.pathname === '/';
+              const isActive = onEdutechHome ? link.path === EDUTECH_URL : isServices ? location.pathname.startsWith('/services') : location.pathname === link.path;
                   if (isServices) {
                     return (
                       <div key={link.name}>

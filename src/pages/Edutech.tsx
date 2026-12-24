@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { 
   Code2, 
   BrainCircuit, 
@@ -20,10 +20,18 @@ import {
   MessageSquare,
   ArrowRight,
   ChevronRight,
-  Star
+  Star,
+  ChevronDown,
+  Rocket,
+  Check,
+  Phone,
+  MapPin,
+  GraduationCap,
+  Video
 } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 import { db } from '../firebase';
+import { TEAM } from '../data/team';
 import { collection, addDoc } from 'firebase/firestore';
 
 interface Course {
@@ -167,10 +175,51 @@ const COURSES: Course[] = [
   }
 ];
 
+const fadeUp = {
+  hidden: { opacity: 0, y: 26 },
+  show: (i: number = 0) => ({ opacity: 1, y: 0, transition: { duration: 0.6, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] as const } }),
+};
+
+const CATEGORIES = [
+  { id: 'all', label: 'All courses' },
+  { id: 'web', label: 'Web Dev & UI' },
+  { id: 'ai', label: 'AI & Data' },
+  { id: 'cloud', label: 'Cloud & DevOps' },
+  { id: 'cyber', label: 'Cyber Security' },
+  { id: 'core', label: 'Core CS & Java' },
+];
+
+const TECH_TICKER = ['HTML5', 'React 19', 'Next.js 15', 'Node.js', 'PostgreSQL', 'MongoDB', 'Python', 'Machine Learning', 'Generative AI', 'AWS', 'Docker', 'Kubernetes', 'Cyber Security', 'Java 21', 'Spring Boot', 'DSA', 'Figma', 'Power BI'];
+
+const WHY = [
+  { icon: <Laptop size={22} />, title: 'Live real-world projects', text: 'Build projects inspired by real client work from our agency, not just tutorials.' },
+  { icon: <UserCheck size={22} />, title: '1-on-1 mentor guidance', text: 'Industry developers review your code and clear your doubts personally.' },
+  { icon: <Award size={22} />, title: 'Certification & internships', text: 'Earn an industry certificate and get exposure through internship programs.' },
+  { icon: <Rocket size={22} />, title: 'Placement guidance', text: 'Resume, portfolio and interview preparation to get you job-ready.' },
+];
+
+const PATH = [
+  { title: 'Pick your course', text: 'Choose a track that matches your goal, or talk to a counselor.' },
+  { title: 'Learn live', text: 'Interactive sessions online or in the classroom with industry developers.' },
+  { title: 'Build real projects', text: 'Ship projects for your portfolio with mentor code reviews.' },
+  { title: 'Get certified & placed', text: 'Certification, internships and placement guidance to start your career.' },
+];
+
+const Float = ({ children, className = '', amp = 8, duration = 5, delay = 0 }: { children: React.ReactNode; className?: string; amp?: number; duration?: number; delay?: number }) => {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div className={className} animate={reduce ? undefined : { y: [0, -amp, 0] }} transition={{ duration, repeat: Infinity, ease: 'easeInOut', delay }}>
+      {children}
+    </motion.div>
+  );
+};
+
 const Edutech = () => {
+  const reduce = useReducedMotion();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+
   // Registration form states
   const [studentName, setStudentName] = useState('');
   const [email, setEmail] = useState('');
@@ -185,12 +234,13 @@ const Edutech = () => {
   const registrationFormRef = useRef<HTMLDivElement>(null);
 
   const filteredCourses = COURSES.filter((c) => {
+    const q = searchQuery.toLowerCase();
     const matchesCat = selectedCategory === 'all' || c.category === selectedCategory;
-    const matchesSearch = c.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          c.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          c.topics.some(t => t.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesSearch = c.title.toLowerCase().includes(q) || c.description.toLowerCase().includes(q) || c.topics.some((t) => t.toLowerCase().includes(q));
     return matchesCat && matchesSearch;
   });
+
+  const scrollToForm = () => registrationFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const handleWhatsAppEnquiry = (courseTitle?: string) => {
     const targetCourse = courseTitle || selectedCourse;
@@ -203,9 +253,7 @@ const Edutech = () => {
 
   const handleCourseRegisterClick = (courseTitle: string) => {
     setSelectedCourse(courseTitle);
-    if (registrationFormRef.current) {
-      registrationFormRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
+    scrollToForm();
   };
 
   const handleFormSubmit = async (e: React.FormEvent) => {
@@ -240,373 +288,419 @@ const Edutech = () => {
     }, 4000);
   };
 
+  const inputCls = 'w-full rounded-xl border border-ink/10 bg-white px-4 py-3 text-sm text-ink outline-none transition-all placeholder:text-ink/35 hover:border-ink/25 focus:border-maroon focus:ring-4 focus:ring-maroon/10';
+  const labelCls = 'mb-1.5 block text-[13px] font-semibold text-ink';
+
   return (
-    <div className="pt-24 bg-cream">
-      {/* Hero Section */}
-      <section className="py-12 md:py-20 px-6 md:px-12 max-w-7xl mx-auto text-center relative overflow-hidden">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="inline-flex items-center gap-2 px-4 py-1.5 bg-maroon/5 border border-maroon/15 rounded-full text-xs uppercase tracking-widest font-bold text-maroon mb-6"
-        >
-          <Sparkles size={14} />
-          Ascend Edutech — Computer Science Academy
-        </motion.div>
+    <div className="overflow-x-clip">
+      {/* ───────── Hero ───────── */}
+      <section className="relative overflow-hidden bg-cream">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-60"
+          style={{ backgroundImage: 'radial-gradient(rgba(26,26,26,0.10) 1px, transparent 1px)', backgroundSize: '26px 26px', maskImage: 'linear-gradient(to bottom, black 50%, transparent)', WebkitMaskImage: 'linear-gradient(to bottom, black 50%, transparent)' }}
+        />
+        <motion.div aria-hidden className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-maroon/25 blur-3xl" animate={reduce ? undefined : { x: [0, 40, 0], y: [0, 30, 0] }} transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }} />
+        <motion.div aria-hidden className="pointer-events-none absolute -right-24 bottom-0 h-96 w-96 rounded-full bg-[#E49A8B]/30 blur-3xl" animate={reduce ? undefined : { x: [0, -40, 0], y: [0, -30, 0] }} transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }} />
 
-        <motion.h1
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="text-4xl md:text-6xl font-serif leading-tight mb-6 max-w-4xl mx-auto"
-        >
-          Master Software Engineering & <span className="text-maroon italic">Tech Skills</span>
-        </motion.h1>
+        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-6 pb-12 pt-32 md:px-12 md:pb-16 md:pt-36 lg:grid-cols-12 lg:gap-8">
+          <div className="lg:col-span-6">
+            <motion.div variants={fadeUp} initial="hidden" animate="show" className="inline-flex items-center gap-2 rounded-full border border-maroon/20 bg-white/70 px-4 py-1.5 text-xs font-semibold text-maroon backdrop-blur">
+              <GraduationCap size={15} /> Ascend Edutech · Computer Science Academy
+            </motion.div>
+            <motion.h1 variants={fadeUp} custom={1} initial="hidden" animate="show" className="mt-5 text-4xl font-semibold leading-[1.06] tracking-tight text-ink sm:text-5xl xl:text-[3.4rem]">
+              Learn the tech skills that{' '}
+              <span className="bg-gradient-to-r from-[#C9695A] to-[#8F473C] bg-clip-text text-transparent">get you hired.</span>
+            </motion.h1>
+            <motion.p variants={fadeUp} custom={2} initial="hidden" animate="show" className="mt-5 max-w-lg text-left text-base leading-relaxed text-ink/60 md:text-lg">
+              Computer Science courses and live training by industry developers. Full Stack, AI, Cloud, Cyber Security and DSA, with certification, internships and placement guidance.
+            </motion.p>
+            <motion.div variants={fadeUp} custom={3} initial="hidden" animate="show" className="mt-7 flex flex-wrap gap-3">
+              <button onClick={scrollToForm} className="group inline-flex cursor-pointer items-center gap-2 rounded-full bg-gradient-to-r from-[#C9695A] to-[#8F473C] px-7 py-3.5 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(143,71,60,0.7)] transition-transform hover:-translate-y-0.5">
+                Register for a course <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+              </button>
+              <button onClick={() => handleWhatsAppEnquiry()} className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#25D366] px-7 py-3.5 text-sm font-semibold text-white shadow-[0_12px_30px_-12px_rgba(37,211,102,0.8)] transition-transform hover:-translate-y-0.5">
+                <FaWhatsapp size={18} /> WhatsApp enquiry
+              </button>
+            </motion.div>
+            <motion.div variants={fadeUp} custom={4} initial="hidden" animate="show" className="mt-7 flex flex-wrap gap-2">
+              {[
+                { i: <BookOpen size={13} />, t: 'Courses' },
+                { i: <Video size={13} />, t: 'Live training' },
+                { i: <Laptop size={13} />, t: 'Internships' },
+                { i: <Award size={13} />, t: 'Certification' },
+                { i: <GraduationCap size={13} />, t: 'Placement support' },
+              ].map((c) => (
+                <span key={c.t} className="inline-flex items-center gap-1.5 rounded-full border border-ink/10 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-ink/75 backdrop-blur"><span className="text-maroon">{c.i}</span>{c.t}</span>
+              ))}
+            </motion.div>
+            <motion.div variants={fadeUp} custom={5} initial="hidden" animate="show" className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
+              {[
+                { v: `${COURSES.length}`, l: 'Career-ready courses' },
+                { v: '8–16', l: 'Weeks per program' },
+                { v: '1-on-1', l: 'Mentor guidance' },
+              ].map((s, i) => (
+                <div key={s.l} className="flex items-center gap-7">
+                  {i > 0 && <span className="hidden h-9 w-px bg-ink/15 sm:block" />}
+                  <div>
+                    <p className="text-2xl font-semibold tracking-tight text-ink md:text-3xl">{s.v}</p>
+                    <p className="mt-0.5 text-xs text-ink/55">{s.l}</p>
+                  </div>
+                </div>
+              ))}
+            </motion.div>
+          </div>
 
-        <motion.p
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="text-base md:text-xl text-ink/70 max-w-2xl mx-auto mb-10 leading-relaxed"
-        >
-          Project-driven Computer Science programs engineered by industry developers. Learn Full Stack, AI, Cloud Computing, Cyber Security & DSA with 100% placement guidance.
-        </motion.p>
+          {/* Classroom visual */}
+          <div className="relative lg:col-span-6">
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.9, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="relative mx-auto max-w-xl overflow-hidden rounded-[2rem] border border-white/80 bg-white p-4 shadow-[0_50px_90px_-45px_rgba(143,71,60,0.7)] sm:p-5"
+            >
+              <div className="flex items-center justify-between px-1 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#C9695A] to-[#8F473C] text-white"><GraduationCap size={18} /></span>
+                  <div className="leading-tight">
+                    <p className="text-sm font-semibold text-ink">Full-Stack Web Engineering</p>
+                    <p className="text-[11px] text-ink/50">Live classroom session</p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 text-[11px] font-bold text-red-600">
+                  <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-70" /><span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" /></span>
+                  LIVE
+                </span>
+              </div>
 
-        {/* Feature Badges */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          className="flex flex-wrap justify-center gap-4 md:gap-8 mb-12"
-        >
-          {[
-            { icon: <Laptop size={16} className="text-maroon" />, label: 'Live Real-World Agency Projects' },
-            { icon: <UserCheck size={16} className="text-maroon" />, label: '1-on-1 Mentor Guidance' },
-            { icon: <Award size={16} className="text-maroon" />, label: 'Industry Certification & Internships' },
-          ].map((item, i) => (
-            <div key={i} className="flex items-center gap-2 bg-white px-4 py-2 rounded-full border border-ink/10 shadow-2xs text-xs font-semibold text-ink/80">
-              {item.icon}
-              <span>{item.label}</span>
-            </div>
+              {/* video tiles */}
+              <div className="grid grid-cols-3 grid-rows-2 gap-2.5">
+                <div className="relative col-span-2 row-span-2 overflow-hidden rounded-2xl bg-[#131110]">
+                  <div className="h-full w-full" style={{ transform: `scale(${TEAM[1].zoom ?? 1})`, transformOrigin: TEAM[1].origin ?? '50% 0%' }}>
+                    <img src={TEAM[1].image} alt="Mentor teaching a live class" className="aspect-[4/3] h-full w-full object-cover" style={{ objectPosition: TEAM[1].position ?? '50% 0%' }} />
+                  </div>
+                  <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#131110]/70 via-transparent to-transparent" />
+                  <span className="absolute bottom-2.5 left-2.5 rounded-lg bg-white/20 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">Mentor</span>
+                </div>
+                {[
+                  { n: 'A', c: 'from-[#C9695A] to-[#8F473C]' },
+                  { n: 'R', c: 'from-[#E49A8B] to-[#C9695A]' },
+                ].map((st, i) => (
+                  <div key={st.n} className={`relative flex items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br ${st.c}`}>
+                    <span className="text-2xl font-semibold text-white/90">{st.n}</span>
+                    <span className="absolute bottom-1.5 left-2 text-[10px] font-medium text-white/80">Student {i + 1}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* lesson progress */}
+              <div className="mt-3 rounded-2xl bg-cream p-3.5">
+                <div className="mb-2.5 flex items-center justify-between text-[11px] font-semibold text-ink/60">
+                  <span className="inline-flex items-center gap-1.5"><BookOpen size={12} className="text-maroon" /> Today's lesson</span>
+                  <span className="text-maroon">React Hooks & State</span>
+                </div>
+                <div className="space-y-2">
+                  {[
+                    { t: 'HTML5 & CSS3', done: true },
+                    { t: 'JavaScript ES6+', done: true },
+                    { t: 'React 19', done: false },
+                  ].map((m) => (
+                    <div key={m.t} className="flex items-center gap-2.5 text-xs font-medium text-ink/75">
+                      <span className={`flex h-5 w-5 items-center justify-center rounded-full ${m.done ? 'bg-emerald-500 text-white' : 'border-2 border-maroon/40'}`}>{m.done && <Check size={11} />}</span>
+                      <span className="flex-1">{m.t}</span>
+                      {!m.done && (
+                        <span className="h-1.5 w-20 overflow-hidden rounded-full bg-ink/10"><motion.span className="block h-full rounded-full bg-gradient-to-r from-[#C9695A] to-[#E49A8B]" initial={{ width: 0 }} animate={{ width: '62%' }} transition={{ duration: 1.6, delay: 1.2, ease: 'easeOut' }} /></span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+
+            <Float className="absolute -right-2 -top-4 hidden sm:block md:-right-8" delay={0.3}>
+              <div className="flex items-center gap-3 rounded-2xl border border-white/80 bg-white px-4 py-3 shadow-[0_24px_44px_-20px_rgba(143,71,60,0.55)]">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#E3C26B] to-[#B8892B] text-white"><Award size={22} /></span>
+                <span className="leading-tight"><span className="block text-sm font-semibold text-ink">Certificate</span><span className="block text-[11px] text-ink/50">of completion</span></span>
+              </div>
+            </Float>
+            <Float className="absolute -left-2 top-[42%] hidden sm:block md:-left-8" delay={1} duration={6}>
+              <div className="flex items-center gap-2.5 rounded-2xl border border-white/80 bg-white px-4 py-2.5 shadow-[0_24px_44px_-20px_rgba(143,71,60,0.55)]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#C9695A] to-[#8F473C] text-white"><Laptop size={16} /></span>
+                <span className="text-xs font-semibold text-ink">Real projects</span>
+              </div>
+            </Float>
+            <Float className="absolute -bottom-5 right-6 hidden sm:block md:right-12" delay={1.5} duration={5.5}>
+              <div className="flex items-center gap-2.5 rounded-2xl border border-white/80 bg-white px-4 py-2.5 shadow-[0_24px_44px_-20px_rgba(143,71,60,0.55)]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#C9695A] to-[#8F473C] text-white"><Rocket size={16} /></span>
+                <span className="text-xs font-semibold text-ink">Placement support</span>
+              </div>
+            </Float>
+          </div>
+        </div>
+      </section>
+
+      {/* ───────── Tech ticker ───────── */}
+      <section className="overflow-hidden bg-[#131110] py-4">
+        <motion.div className="flex w-max gap-10 whitespace-nowrap" animate={reduce ? undefined : { x: ['0%', '-50%'] }} transition={{ duration: 40, repeat: Infinity, ease: 'linear' }}>
+          {[...TECH_TICKER, ...TECH_TICKER].map((t, i) => (
+            <span key={i} className="flex items-center gap-10 text-sm font-semibold text-white/70">
+              {t}
+              <span className="h-1.5 w-1.5 rounded-full bg-[#C9695A]" />
+            </span>
           ))}
-        </motion.div>
-
-        {/* Action Buttons */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-          className="flex flex-col sm:flex-row justify-center gap-4"
-        >
-          <button
-            onClick={() => {
-              if (registrationFormRef.current) {
-                registrationFormRef.current.scrollIntoView({ behavior: 'smooth' });
-              }
-            }}
-            className="bg-maroon text-white px-8 py-4 rounded-sm text-xs uppercase tracking-widest font-bold hover:bg-maroon/90 transition-all shadow-lg shadow-maroon/20 flex items-center justify-center gap-2"
-          >
-            Register For Course <ArrowRight size={14} />
-          </button>
-          
-          <button
-            onClick={() => handleWhatsAppEnquiry()}
-            className="bg-[#25D366] text-white px-8 py-4 rounded-sm text-xs uppercase tracking-widest font-bold hover:bg-[#20bd5a] transition-all shadow-lg shadow-green-500/20 flex items-center justify-center gap-2"
-          >
-            <FaWhatsapp size={18} />
-            Quick WhatsApp Enquiry
-          </button>
         </motion.div>
       </section>
 
-      {/* Courses Catalog Section */}
-      <section className="py-12 md:py-16 bg-cream-dark/30 border-y border-ink/5 px-6 md:px-12">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-10">
-            <h4 className="text-[10px] uppercase tracking-widest font-bold text-maroon mb-2">Our Curriculum</h4>
-            <h2 className="text-3xl md:text-4xl font-serif">Explore Computer Science Courses</h2>
-          </div>
-
-          {/* Search & Category Filter Controls */}
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-10">
-            {/* Search Box */}
-            <div className="relative w-full md:w-80">
-              <input
-                type="text"
-                placeholder="Search courses, skills (e.g. React, Python)..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white border border-ink/10 rounded-full py-2.5 pl-10 pr-4 text-xs text-ink focus:outline-none focus:border-maroon shadow-2xs"
-              />
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/40" />
-            </div>
-
-            {/* Category Pills */}
-            <div className="flex flex-wrap gap-2 w-full md:w-auto justify-center">
-              {[
-                { id: 'all', label: 'All Courses' },
-                { id: 'web', label: 'Web Dev & UI' },
-                { id: 'ai', label: 'AI & Data' },
-                { id: 'cloud', label: 'Cloud & DevOps' },
-                { id: 'cyber', label: 'Cyber Security' },
-                { id: 'core', label: 'Core CS & Java' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setSelectedCategory(tab.id)}
-                  className={`text-xs font-semibold px-4 py-2 rounded-full transition-all border ${
-                    selectedCategory === tab.id
-                      ? 'bg-maroon text-white border-maroon shadow-xs'
-                      : 'bg-white text-ink/70 border-ink/10 hover:border-maroon/30'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Courses Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredCourses.map((course) => (
-              <motion.div
-                key={course.id}
-                whileHover={{ y: -6 }}
-                className="bg-white p-6 md:p-7 rounded-lg border border-ink/10 shadow-sm flex flex-col justify-between hover:border-maroon/30 transition-all relative group"
-              >
-                <div>
-                  {/* Card Header */}
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="p-3 bg-cream rounded-lg border border-ink/5">
-                      {course.icon}
-                    </div>
-                    {course.popular && (
-                      <span className="bg-maroon/10 text-maroon text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full flex items-center gap-1">
-                        <Star size={10} className="fill-maroon" /> Popular
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Title & Description */}
-                  <h3 className="text-xl font-serif text-ink mb-2 group-hover:text-maroon transition-colors">
-                    {course.title}
-                  </h3>
-                  <p className="text-xs text-ink/65 leading-relaxed mb-5">
-                    {course.description}
-                  </p>
-
-                  {/* Meta Badges */}
-                  <div className="flex items-center gap-3 text-[11px] text-ink/60 mb-5 pb-4 border-b border-ink/5 font-medium">
-                    <div className="flex items-center gap-1">
-                      <Clock size={13} className="text-maroon" />
-                      <span>{course.duration}</span>
-                    </div>
-                    <span>•</span>
-                    <div>{course.level}</div>
-                  </div>
-
-                  {/* Syllabus Key Topics */}
-                  <div className="mb-6">
-                    <h4 className="text-[10px] uppercase tracking-widest font-bold text-maroon mb-2.5">Key Syllabus:</h4>
-                    <ul className="grid grid-cols-1 gap-1.5">
-                      {course.topics.map((topic, i) => (
-                        <li key={i} className="text-xs text-ink/80 flex items-center gap-2">
-                          <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
-                          <span>{topic}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                {/* Card Actions */}
-                <div className="pt-4 border-t border-ink/5 flex items-center gap-2.5">
-                  <button
-                    onClick={() => handleCourseRegisterClick(course.title)}
-                    className="flex-1 bg-maroon text-white text-xs font-bold uppercase tracking-wider py-2.5 rounded-sm hover:bg-maroon/90 transition-all text-center flex items-center justify-center gap-1.5"
-                  >
-                    Register
-                    <ChevronRight size={14} />
-                  </button>
-
-                  <button
-                    onClick={() => handleWhatsAppEnquiry(course.title)}
-                    className="bg-[#25D366] text-white p-2.5 rounded-sm hover:bg-[#20bd5a] transition-all"
-                    title="Enquire on WhatsApp"
-                  >
-                    <FaWhatsapp size={18} />
-                  </button>
-                </div>
+      {/* ───────── Why Ascend Edutech ───────── */}
+      <section className="bg-white">
+        <div className="mx-auto max-w-7xl px-6 py-10 md:px-12 md:py-14">
+          <p className="mb-3 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.25em] text-maroon"><span className="h-px w-8 bg-maroon/50" />Why Ascend Edutech</p>
+          <h2 className="text-2xl font-semibold leading-[1.15] tracking-tight text-ink sm:text-3xl md:text-4xl">Learn from people who build for a living</h2>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {WHY.map((w, i) => (
+              <motion.div key={w.title} variants={fadeUp} custom={i} initial="hidden" whileInView="show" viewport={{ once: true, margin: '-40px' }} className="group rounded-[1.5rem] border border-ink/10 bg-[#FFF8F1] p-6 transition-all duration-300 hover:-translate-y-1.5 hover:border-maroon/30 hover:shadow-[0_24px_46px_-28px_rgba(180,95,82,0.55)]">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#C9695A] to-[#8F473C] text-white transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110">{w.icon}</span>
+                <h3 className="mt-5 text-lg font-semibold text-ink">{w.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink/60">{w.text}</p>
               </motion.div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Student Registration Form Section */}
-      <section ref={registrationFormRef} className="py-14 md:py-20 px-6 md:px-12 max-w-4xl mx-auto">
-        <div className="bg-white rounded-xl p-8 md:p-12 border border-ink/10 shadow-xl relative overflow-hidden">
-          <div className="text-center mb-8">
-            <span className="text-[10px] uppercase tracking-[0.2em] font-bold text-maroon bg-maroon/5 px-3 py-1 rounded-full border border-maroon/10">
-              Admission Registration
-            </span>
-            <h2 className="text-3xl md:text-4xl font-serif mt-3 mb-2">Register For Tech Courses</h2>
-            <p className="text-xs md:text-sm text-ink/60">Fill out your details to enroll or receive full course syllabus & fee structure.</p>
+      {/* ───────── Courses ───────── */}
+      <section className="relative bg-cream">
+        <div className="mx-auto max-w-7xl px-6 py-10 md:px-12 md:py-14">
+          <p className="mb-3 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.25em] text-maroon"><span className="h-px w-8 bg-maroon/50" />Our curriculum</p>
+          <h2 className="text-2xl font-semibold leading-[1.15] tracking-tight text-ink sm:text-3xl md:text-4xl">Explore computer science courses</h2>
+
+          <div className="mt-7 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="relative w-full lg:w-96">
+              <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink/40" />
+              <input
+                type="text"
+                placeholder="Search courses or skills (React, Python...)"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full rounded-full border border-ink/10 bg-white py-3 pl-11 pr-4 text-sm text-ink outline-none transition-all placeholder:text-ink/35 focus:border-maroon focus:ring-4 focus:ring-maroon/10"
+              />
+            </div>
+            <div className="-mx-6 overflow-x-auto px-6 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
+              <div className="flex w-max gap-2">
+                {CATEGORIES.map((tab) => {
+                  const active = selectedCategory === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setSelectedCategory(tab.id)}
+                      className={`relative cursor-pointer whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-colors ${active ? 'border-transparent text-white' : 'border-ink/10 bg-white text-ink/70 hover:border-maroon/40 hover:text-maroon'}`}
+                    >
+                      {active && <motion.span layoutId="edutechFilter" className="absolute inset-0 rounded-full bg-gradient-to-r from-[#C9695A] to-[#8F473C] shadow-[0_10px_22px_-12px_rgba(143,71,60,0.9)]" transition={{ type: 'spring', stiffness: 380, damping: 32 }} />}
+                      <span className="relative">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
-          {submitted ? (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="py-10 text-center bg-emerald-50 rounded-lg border border-emerald-200 p-6"
-            >
-              <div className="w-12 h-12 bg-emerald-500 text-white rounded-full flex items-center justify-center mx-auto mb-4">
-                <CheckCircle2 size={24} />
-              </div>
-              <h3 className="text-xl font-bold text-emerald-900 mb-2">Registration Submitted Successfully!</h3>
-              <p className="text-xs text-emerald-700 max-w-md mx-auto mb-6">
-                Thank you, <span className="font-bold">{studentName}</span>! Our counselor will reach out to you shortly on WhatsApp/Email with batch schedule details.
-              </p>
-              <button
-                onClick={() => handleWhatsAppEnquiry()}
-                className="inline-flex items-center gap-2 bg-[#25D366] text-white text-xs font-bold uppercase tracking-wider px-6 py-3 rounded-sm hover:bg-[#20bd5a] transition-all"
-              >
-                <FaWhatsapp size={16} />
-                Connect Instantly on WhatsApp
-              </button>
-            </motion.div>
+          {filteredCourses.length === 0 ? (
+            <div className="mt-10 rounded-[1.5rem] border border-dashed border-ink/15 bg-white/60 p-10 text-center text-sm text-ink/55">
+              No courses match your search. Try another keyword or <button onClick={() => { setSearchQuery(''); setSelectedCategory('all'); }} className="cursor-pointer font-semibold text-maroon underline">reset filters</button>.
+            </div>
           ) : (
-            <form onSubmit={handleFormSubmit} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-ink/80 mb-2">
-                    Full Name <span className="text-maroon">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Ramesh Varma"
-                    value={studentName}
-                    onChange={(e) => setStudentName(e.target.value)}
-                    className="w-full bg-cream-dark/20 border border-ink/15 rounded-sm py-3 px-4 text-sm focus:outline-none focus:border-maroon transition-colors"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-ink/80 mb-2">
-                    Email Address <span className="text-maroon">*</span>
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    placeholder="e.g. ramesh@gmail.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-cream-dark/20 border border-ink/15 rounded-sm py-3 px-4 text-sm focus:outline-none focus:border-maroon transition-colors"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-ink/80 mb-2">
-                    WhatsApp / Phone Number <span className="text-maroon">*</span>
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="e.g. +91 9876543210"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full bg-cream-dark/20 border border-ink/15 rounded-sm py-3 px-4 text-sm focus:outline-none focus:border-maroon transition-colors"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-ink/80 mb-2">
-                    Select Course <span className="text-maroon">*</span>
-                  </label>
-                  <select
-                    value={selectedCourse}
-                    onChange={(e) => setSelectedCourse(e.target.value)}
-                    className="w-full bg-cream-dark/20 border border-ink/15 rounded-sm py-3 px-4 text-sm focus:outline-none focus:border-maroon transition-colors"
+            <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {filteredCourses.map((course, i) => {
+                const open = !!expanded[course.id];
+                const shown = open ? course.topics : course.topics.slice(0, 3);
+                return (
+                  <motion.div
+                    key={course.id}
+                    layout
+                    variants={fadeUp}
+                    custom={i % 3}
+                    initial="hidden"
+                    whileInView="show"
+                    viewport={{ once: true, margin: '-40px' }}
+                    className="group relative flex flex-col overflow-hidden rounded-[1.75rem] border border-ink/10 bg-white p-6 transition-all duration-300 hover:-translate-y-1.5 hover:border-maroon/30 hover:shadow-[0_30px_60px_-34px_rgba(143,71,60,0.6)]"
                   >
-                    {COURSES.map((c) => (
-                      <option key={c.id} value={c.title}>
-                        {c.title} ({c.duration})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+                    <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-maroon/10 blur-2xl transition-opacity group-hover:opacity-100" />
+                    <div className="relative flex items-start justify-between">
+                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#C9695A] to-[#8F473C] text-white shadow-[0_14px_28px_-10px_rgba(143,71,60,0.85)] [&_svg]:!text-white">{course.icon}</span>
+                      {course.popular && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-maroon/10 px-3 py-1 text-[11px] font-semibold text-maroon"><Star size={11} className="fill-maroon" /> Popular</span>
+                      )}
+                    </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-ink/80 mb-2">
-                    Qualification / Status
-                  </label>
-                  <select
-                    value={qualification}
-                    onChange={(e) => setQualification(e.target.value)}
-                    className="w-full bg-cream-dark/20 border border-ink/15 rounded-sm py-3 px-4 text-sm focus:outline-none focus:border-maroon transition-colors"
-                  >
-                    <option value="B.Tech / Degree Student">B.Tech / Degree Student</option>
-                    <option value="MCA / M.Tech Student">MCA / M.Tech Student</option>
-                    <option value="Fresh Graduate (Job Seeking)">Fresh Graduate (Job Seeking)</option>
-                    <option value="Working Professional">Working Professional</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
+                    <h3 className="relative mt-5 text-xl font-semibold leading-snug text-ink">{course.title}</h3>
+                    <p className="relative mt-2 text-left text-sm leading-relaxed text-ink/60">{course.description}</p>
 
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-ink/80 mb-2">
-                    Preferred Batch Mode
-                  </label>
-                  <select
-                    value={batchMode}
-                    onChange={(e) => setBatchMode(e.target.value)}
-                    className="w-full bg-cream-dark/20 border border-ink/15 rounded-sm py-3 px-4 text-sm focus:outline-none focus:border-maroon transition-colors"
-                  >
-                    <option value="Online Live">Online Live (Interactive Interactive Sessions)</option>
-                    <option value="Classroom Training">Classroom Training (Offline Vizag Center)</option>
-                    <option value="Hybrid (Classroom + Online)">Hybrid (Classroom + Online)</option>
-                  </select>
-                </div>
-              </div>
+                    <div className="relative mt-4 flex flex-wrap gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-cream px-3 py-1 text-[11px] font-semibold text-ink/70"><Clock size={12} className="text-maroon" />{course.duration}</span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-cream px-3 py-1 text-[11px] font-semibold text-ink/70"><BookOpen size={12} className="text-maroon" />{course.level}</span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-cream px-3 py-1 text-[11px] font-semibold text-ink/70"><Laptop size={12} className="text-maroon" />{course.mode}</span>
+                    </div>
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-ink/80 mb-2">
-                  Additional Message / Questions
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Mention any specific goals, batch timings preferred, or questions..."
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  className="w-full bg-cream-dark/20 border border-ink/15 rounded-sm py-3 px-4 text-sm focus:outline-none focus:border-maroon transition-colors"
-                />
-              </div>
+                    <ul className="relative mt-5 space-y-2">
+                      {shown.map((topic) => (
+                        <li key={topic} className="flex items-start gap-2 text-[13px] text-ink/75">
+                          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-maroon/10 text-maroon"><CheckCircle2 size={11} /></span>
+                          {topic}
+                        </li>
+                      ))}
+                    </ul>
+                    {course.topics.length > 3 && (
+                      <button onClick={() => setExpanded((p) => ({ ...p, [course.id]: !p[course.id] }))} className="relative mt-3 inline-flex w-fit cursor-pointer items-center gap-1 text-xs font-semibold text-maroon">
+                        {open ? 'Show less' : `View full syllabus (+${course.topics.length - 3})`}
+                        <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+                      </button>
+                    )}
 
-              <div className="flex flex-col sm:flex-row items-center gap-4 pt-2">
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full sm:w-auto bg-maroon text-white text-xs font-bold uppercase tracking-widest px-8 py-4 rounded-sm hover:bg-maroon/90 transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  <Send size={15} />
-                  {submitting ? 'Submitting...' : 'Submit Registration'}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleWhatsAppEnquiry()}
-                  className="w-full sm:w-auto bg-[#25D366] text-white text-xs font-bold uppercase tracking-widest px-8 py-4 rounded-sm hover:bg-[#20bd5a] transition-all shadow-md flex items-center justify-center gap-2"
-                >
-                  <FaWhatsapp size={18} />
-                  Register via WhatsApp
-                </button>
-              </div>
-            </form>
+                    <div className="relative mt-auto flex items-center gap-2.5 pt-6">
+                      <button onClick={() => handleCourseRegisterClick(course.title)} className="group/btn inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#C9695A] to-[#8F473C] py-3 text-sm font-semibold text-white shadow-[0_12px_26px_-12px_rgba(143,71,60,0.85)] transition-transform hover:-translate-y-0.5">
+                        Register <ChevronRight size={15} className="transition-transform group-hover/btn:translate-x-0.5" />
+                      </button>
+                      <button onClick={() => handleWhatsAppEnquiry(course.title)} title="Enquire on WhatsApp" className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#25D366] text-white transition-transform hover:-translate-y-0.5">
+                        <FaWhatsapp size={19} />
+                      </button>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
           )}
+        </div>
+      </section>
+
+      {/* ───────── Learning path ───────── */}
+      <section className="bg-white">
+        <div className="mx-auto max-w-7xl px-6 py-10 md:px-12 md:py-14">
+          <p className="mb-3 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.25em] text-maroon"><span className="h-px w-8 bg-maroon/50" />Your path</p>
+          <h2 className="text-2xl font-semibold leading-[1.15] tracking-tight text-ink sm:text-3xl md:text-4xl">From first class to first job</h2>
+          <div className="relative mt-8 grid gap-4 md:grid-cols-4">
+            <motion.div aria-hidden className="absolute left-0 right-0 top-[2.1rem] hidden h-px origin-left bg-gradient-to-r from-maroon/50 via-maroon/30 to-transparent md:block" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 1.4, ease: 'easeOut' }} />
+            {PATH.map((p, i) => (
+              <motion.div key={p.title} variants={fadeUp} custom={i} initial="hidden" whileInView="show" viewport={{ once: true, margin: '-40px' }} className="relative rounded-[1.5rem] border border-ink/10 bg-[#FFF8F1] p-6">
+                <span className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#C9695A] to-[#8F473C] text-sm font-semibold text-white">0{i + 1}</span>
+                <h3 className="mt-4 text-lg font-semibold text-ink">{p.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink/60">{p.text}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ───────── Registration ───────── */}
+      <section ref={registrationFormRef} className="relative scroll-mt-24 bg-cream">
+        <div className="mx-auto grid max-w-7xl gap-5 px-6 py-10 md:px-12 md:py-14 lg:grid-cols-12 lg:gap-6">
+          <div className="relative overflow-hidden rounded-[1.75rem] bg-[#131110] p-7 text-white md:p-9 lg:col-span-5">
+            <motion.div aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-maroon/50 blur-3xl" animate={reduce ? undefined : { scale: [1, 1.15, 1] }} transition={{ duration: 8, repeat: Infinity }} />
+            <span className="relative inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white/85"><Sparkles size={12} /> Admission registration</span>
+            <h2 className="relative mt-4 text-2xl font-semibold leading-tight md:text-3xl">Start your tech career with Ascend.</h2>
+            <p className="relative mt-3 max-w-sm text-sm leading-relaxed text-white/65">Fill in your details to enroll, or get the full syllabus and fee structure from our counselor.</p>
+
+            <ul className="relative mt-6 space-y-3">
+              {['Syllabus and fee details on WhatsApp / email', 'Online live, classroom or hybrid batches', 'Counselor call to pick the right course'].map((t) => (
+                <li key={t} className="flex items-start gap-3 text-sm text-white/80">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#C9695A] to-[#8F473C]"><Check size={12} /></span>
+                  {t}
+                </li>
+              ))}
+            </ul>
+
+            <div className="relative mt-7 space-y-2.5">
+              <a href="tel:+917675852618" className="flex items-center gap-3.5 rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 transition-colors hover:bg-white/[0.12]">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#C9695A] to-[#8F473C]"><Phone size={17} /></span>
+                <span><span className="block text-[11px] text-white/50">Call / WhatsApp</span><span className="block text-sm font-semibold">+91 76758 52618</span></span>
+              </a>
+              <div className="flex items-center gap-3.5 rounded-2xl border border-white/10 bg-white/[0.06] p-3.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#C9695A] to-[#8F473C]"><MapPin size={17} /></span>
+                <span><span className="block text-[11px] text-white/50">Classroom center</span><span className="block text-sm font-semibold">Visakhapatnam, Andhra Pradesh</span></span>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-[1.75rem] border border-ink/10 bg-white p-6 shadow-[0_40px_80px_-50px_rgba(143,71,60,0.5)] md:p-8 lg:col-span-7">
+            {submitted ? (
+              <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="flex h-full min-h-[320px] flex-col items-center justify-center text-center">
+                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600"><CheckCircle2 size={34} /></div>
+                <h3 className="text-xl font-semibold text-ink md:text-2xl">Registration submitted!</h3>
+                <p className="mt-2 max-w-md text-sm leading-relaxed text-ink/65">
+                  Thank you, <strong className="text-ink">{studentName}</strong>. Our counselor will reach out on WhatsApp / email shortly with batch schedule details.
+                </p>
+                <button onClick={() => handleWhatsAppEnquiry()} className="mt-6 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#25D366] px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
+                  <FaWhatsapp size={17} /> Connect instantly on WhatsApp
+                </button>
+              </motion.div>
+            ) : (
+              <form onSubmit={handleFormSubmit} className="flex flex-col gap-4">
+                <div>
+                  <h3 className="text-xl font-semibold text-ink md:text-2xl">Register for tech courses</h3>
+                  <p className="mt-1 text-sm text-ink/55">Fields marked <span className="text-maroon">*</span> are required.</p>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className={labelCls}>Full name <span className="text-maroon">*</span></label>
+                    <input type="text" required placeholder="e.g. Ramesh Varma" value={studentName} onChange={(e) => setStudentName(e.target.value)} className={inputCls} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Email <span className="text-maroon">*</span></label>
+                    <input type="email" required placeholder="e.g. ramesh@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className={labelCls}>WhatsApp / phone <span className="text-maroon">*</span></label>
+                    <input type="tel" required placeholder="e.g. +91 9876543210" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputCls} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Course <span className="text-maroon">*</span></label>
+                    <select value={selectedCourse} onChange={(e) => setSelectedCourse(e.target.value)} className={inputCls}>
+                      {COURSES.map((c) => (
+                        <option key={c.id} value={c.title}>{c.title} ({c.duration})</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className={labelCls}>Qualification / status</label>
+                    <select value={qualification} onChange={(e) => setQualification(e.target.value)} className={inputCls}>
+                      <option value="B.Tech / Degree Student">B.Tech / Degree Student</option>
+                      <option value="MCA / M.Tech Student">MCA / M.Tech Student</option>
+                      <option value="Fresh Graduate (Job Seeking)">Fresh Graduate (Job Seeking)</option>
+                      <option value="Working Professional">Working Professional</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Preferred batch mode</label>
+                    <select value={batchMode} onChange={(e) => setBatchMode(e.target.value)} className={inputCls}>
+                      <option value="Online Live">Online Live (interactive sessions)</option>
+                      <option value="Classroom Training">Classroom Training (Vizag center)</option>
+                      <option value="Hybrid (Classroom + Online)">Hybrid (Classroom + Online)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className={labelCls}>Message / questions</label>
+                  <textarea rows={3} placeholder="Your goals, preferred batch timings, or any questions..." value={message} onChange={(e) => setMessage(e.target.value)} className={`${inputCls} resize-none`} />
+                </div>
+
+                <div className="flex flex-col gap-3 pt-1 sm:flex-row">
+                  <button type="submit" disabled={submitting} className="group inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#C9695A] to-[#8F473C] px-7 py-4 text-sm font-semibold text-white shadow-[0_16px_34px_-12px_rgba(143,71,60,0.8)] transition-all hover:-translate-y-0.5 disabled:opacity-60">
+                    {submitting ? 'Submitting...' : (<>Submit registration <Send size={15} className="transition-transform group-hover:translate-x-1" /></>)}
+                  </button>
+                  <button type="button" onClick={() => handleWhatsAppEnquiry()} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-[#25D366] px-7 py-4 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5">
+                    <FaWhatsapp size={18} /> Register via WhatsApp
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       </section>
     </div>
