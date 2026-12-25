@@ -109,20 +109,6 @@ const AdminDashboard = () => {
   const [showDueModal, setShowDueModal] = useState(false);
   
   // Scynex company account calculations (accessible throughout component and in modals)
-  // Projects with an outstanding balance (respects the ledger date filters), biggest due first
-  const dueProjects = clientProjects
-    .filter(p => {
-      if (ledgerStartDateFilter && p.date < ledgerStartDateFilter) return false;
-      if (ledgerEndDateFilter && p.date > ledgerEndDateFilter) return false;
-      return true;
-    })
-    .map(p => {
-      const collected = (Number(p.advanceReceived) || 0) + (Number(p.balancePaymentReceived) || 0);
-      return { p, collected, due: (Number(p.agreedAmount) || 0) - collected };
-    })
-    .filter(x => x.due > 0)
-    .sort((a, b) => b.due - a.due);
-  const dueProjectsTotal = dueProjects.reduce((s, x) => s + x.due, 0);
   const allScynexProjects = clientProjects.filter(p => (p.paymentMode || '').toLowerCase().includes('scynex'));
   const scynexAccountTotal = allScynexProjects.reduce((sum, p) => {
     return sum + (Number(p.advanceReceived) || 0) + (Number(p.balancePaymentReceived) || 0);
@@ -206,6 +192,20 @@ const AdminDashboard = () => {
   // Bookkeeping Filters
   const [ledgerStartDateFilter, setLedgerStartDateFilter] = useState('');
   const [ledgerEndDateFilter, setLedgerEndDateFilter] = useState('');
+  // Projects with an outstanding balance (respects the ledger date filters), biggest due first
+  const dueProjects = clientProjects
+    .filter(p => {
+      if (ledgerStartDateFilter && p.date < ledgerStartDateFilter) return false;
+      if (ledgerEndDateFilter && p.date > ledgerEndDateFilter) return false;
+      return true;
+    })
+    .map(p => {
+      const collected = (Number(p.advanceReceived) || 0) + (Number(p.balancePaymentReceived) || 0);
+      return { p, collected, due: (Number(p.agreedAmount) || 0) - collected };
+    })
+    .filter(x => x.due > 0)
+    .sort((a, b) => b.due - a.due);
+  const dueProjectsTotal = dueProjects.reduce((s, x) => s + x.due, 0);
   const [expenseStartDateFilter, setExpenseStartDateFilter] = useState('');
   const [expenseEndDateFilter, setExpenseEndDateFilter] = useState('');
   
