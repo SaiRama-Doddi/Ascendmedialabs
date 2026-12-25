@@ -14,6 +14,7 @@ const AdminLogin = lazy(() => import('./pages/AdminLogin'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 import { motion, AnimatePresence } from 'motion/react';
 import FloatingActions from './components/FloatingActions';
+import RouteSeo from './components/RouteSeo';
 import { IS_EDUTECH_HOST } from './constants';
 
 const ScrollToTop = () => {
@@ -46,6 +47,7 @@ function AppRoutes() {
   return (
     <>
       <ScrollToTop />
+      <RouteSeo />
       <div className={`min-h-screen flex flex-col ${isAdminRoute ? "" : "site-justify"}`}>
         {!isAdminRoute && <Navbar />}
         <main className="grow">
