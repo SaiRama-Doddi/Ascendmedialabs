@@ -92,7 +92,11 @@ const AdminDashboard = () => {
   // Bookkeeping and Ledger states
   const [clientProjects, setClientProjects] = useState<ClientProjectFinancial[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [accountSubTab, setAccountSubTab] = useState<'ledger' | 'expenses' | 'invoice' | 'security'>('ledger');
+  const [accountSubTab, setAccountSubTab] = useState<'ledger' | 'expenses' | 'income' | 'invoice' | 'security'>('ledger');
+  const [incomeMode, setIncomeMode] = useState<'month' | 'range'>('month');
+  const [incomeMonth, setIncomeMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [incomeFrom, setIncomeFrom] = useState('');
+  const [incomeTo, setIncomeTo] = useState('');
   
   // Ledger operations
   const [selectedProject, setSelectedProject] = useState<ClientProjectFinancial | null>(null);
@@ -102,8 +106,23 @@ const AdminDashboard = () => {
   const [showViewLedgerModal, setShowViewLedgerModal] = useState(false);
   const [viewingLedger, setViewingLedger] = useState<ClientProjectFinancial | null>(null);
   const [showScynexModal, setShowScynexModal] = useState(false);
+  const [showDueModal, setShowDueModal] = useState(false);
   
   // Scynex company account calculations (accessible throughout component and in modals)
+  // Projects with an outstanding balance (respects the ledger date filters), biggest due first
+  const dueProjects = clientProjects
+    .filter(p => {
+      if (ledgerStartDateFilter && p.date < ledgerStartDateFilter) return false;
+      if (ledgerEndDateFilter && p.date > ledgerEndDateFilter) return false;
+      return true;
+    })
+    .map(p => {
+      const collected = (Number(p.advanceReceived) || 0) + (Number(p.balancePaymentReceived) || 0);
+      return { p, collected, due: (Number(p.agreedAmount) || 0) - collected };
+    })
+    .filter(x => x.due > 0)
+    .sort((a, b) => b.due - a.due);
+  const dueProjectsTotal = dueProjects.reduce((s, x) => s + x.due, 0);
   const allScynexProjects = clientProjects.filter(p => (p.paymentMode || '').toLowerCase().includes('scynex'));
   const scynexAccountTotal = allScynexProjects.reduce((sum, p) => {
     return sum + (Number(p.advanceReceived) || 0) + (Number(p.balancePaymentReceived) || 0);
@@ -1945,6 +1964,7 @@ const AdminDashboard = () => {
                       {[
                         { id: 'ledger', name: 'Project Ledger' },
                         { id: 'expenses', name: 'Expenses' },
+                        { id: 'income', name: 'Monthly Income' },
                         { id: 'invoice', name: 'Invoice Generator' },
                         { id: 'security', name: 'Security & Auth' }
                       ].map((sub) => (
@@ -1982,10 +2002,15 @@ const AdminDashboard = () => {
                             <span className="text-[9px] text-ink/40 italic">Advances + installments received</span>
                           </div>
 
-                          <div className="bg-white border border-ink/5 p-5 rounded-sm shadow-sm flex flex-col gap-1">
+                          <div
+                            onClick={() => setShowDueModal(true)}
+                            className="bg-white border border-ink/5 hover:border-maroon/40 p-5 rounded-sm shadow-sm flex flex-col gap-1 cursor-pointer transition-all hover:shadow-md group"
+                            title="Click to see which projects have a balance due"
+                          >
                             <span className="text-[9px] uppercase tracking-widest text-ink/40 font-bold">Balance Due</span>
                             <span className="text-xl font-serif text-maroon font-semibold">₹{totalBalanceDue.toLocaleString('en-IN')}</span>
                             <span className="text-[9px] text-ink/40 italic">Outstanding amount to collect</span>
+                            <span className="text-[9px] text-maroon font-medium group-hover:underline">Click to view projects →</span>
                           </div>
 
                           <div className="bg-white border border-ink/5 p-5 rounded-sm shadow-sm flex flex-col gap-1">
@@ -2334,6 +2359,239 @@ const AdminDashboard = () => {
                     )}
 
                     {/* SUB-TAB 2: EXPENSES TRACKER */}
+                    {/* SUB-TAB: MONTHLY INCOME (month-wise or date-to-date) */}
+                    {accountSubTab === 'income' && (() => {
+                      const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
+                      const monthStart = incomeMonth + '-01';
+                      const monthEnd = incomeMonth + '-31';
+                      const start = incomeMode === 'month' ? monthStart : (incomeFrom || '0000-01-01');
+                      const end = incomeMode === 'month' ? monthEnd : (incomeTo || '9999-12-31');
+
+                      // Every payment we received, with its date
+                      type PayEvent = { p: ClientProjectFinancial; date: string; amount: number; kind: 'Advance' | 'Installment' };
+                      const events: PayEvent[] = [];
+                      clientProjects.forEach(p => {
+                        const adv = Number(p.advanceReceived) || 0;
+                        if (adv > 0) events.push({ p, date: p.advanceReceivedDate || p.date || '', amount: adv, kind: 'Advance' });
+                        const inst = p.installments || [];
+                        if (inst.length > 0) {
+                          inst.forEach(i => {
+                            const a = Number(i.amount) || 0;
+                            if (a > 0) events.push({ p, date: i.date || p.date || '', amount: a, kind: 'Installment' });
+                          });
+                        } else if ((Number(p.balancePaymentReceived) || 0) > 0) {
+                          events.push({ p, date: p.date || '', amount: Number(p.balancePaymentReceived) || 0, kind: 'Installment' });
+                        }
+                      });
+
+                      const summarize = (s: string, e: string) => {
+                        const newProjects = clientProjects.filter(p => p.date >= s && p.date <= e);
+                        const inRange = events.filter(ev => ev.date >= s && ev.date <= e);
+                        const fromNew = inRange.filter(ev => ev.p.date >= s);
+                        const fromPrev = inRange.filter(ev => ev.p.date < s);
+                        const sum = (arr: PayEvent[]) => arr.reduce((x, ev) => x + ev.amount, 0);
+                        const advanceNew = sum(fromNew.filter(ev => ev.kind === 'Advance'));
+                        const installNew = sum(fromNew.filter(ev => ev.kind === 'Installment'));
+                        const prevReceived = sum(fromPrev);
+                        return {
+                          newProjects,
+                          revenue: newProjects.reduce((x, p) => x + (Number(p.agreedAmount) || 0), 0),
+                          advanceNew,
+                          installNew,
+                          prevReceived,
+                          fromPrev,
+                          total: advanceNew + installNew + prevReceived,
+                        };
+                      };
+
+                      const cur = summarize(start, end);
+                      const periodLabel = incomeMode === 'month'
+                        ? new Date(incomeMonth + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
+                        : (incomeFrom || incomeTo ? (incomeFrom || 'Start') + ' to ' + (incomeTo || 'Today') : 'All time');
+
+                      const shiftMonth = (delta: number) => {
+                        const d = new Date(incomeMonth + '-01T00:00:00');
+                        d.setMonth(d.getMonth() + delta);
+                        setIncomeMonth(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
+                      };
+
+                      // Month-wise table: 12 months ending with the selected month
+                      const monthRows = Array.from({ length: 12 }, (_, i) => {
+                        const d = new Date((incomeMode === 'month' ? incomeMonth : new Date().toISOString().slice(0, 7)) + '-01T00:00:00');
+                        d.setMonth(d.getMonth() - i);
+                        const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+                        return { key, label: d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }), ...summarize(key + '-01', key + '-31') };
+                      });
+
+                      const statCard = (label: string, value: string, note: string, tone = 'text-ink/80') => (
+                        <div className="bg-white border border-ink/5 p-5 rounded-sm shadow-sm flex flex-col gap-1">
+                          <span className="text-[9px] uppercase tracking-widest text-ink/40 font-bold">{label}</span>
+                          <span className={'text-xl font-serif font-semibold ' + tone}>{value}</span>
+                          <span className="text-[9px] text-ink/40 italic">{note}</span>
+                        </div>
+                      );
+
+                      return (
+                        <div className="flex flex-col gap-6 no-print">
+                          {/* Filter bar */}
+                          <div className="bg-white border border-ink/5 rounded-sm shadow-sm p-4 flex flex-wrap items-center gap-4">
+                            <div className="inline-flex border border-ink/10 rounded-sm overflow-hidden text-[10px] font-bold uppercase tracking-wider">
+                              <button onClick={() => setIncomeMode('month')} className={'px-4 py-2 cursor-pointer transition-colors ' + (incomeMode === 'month' ? 'bg-maroon text-white' : 'text-ink/60 hover:bg-cream/40')}>Month-wise</button>
+                              <button onClick={() => setIncomeMode('range')} className={'px-4 py-2 cursor-pointer transition-colors ' + (incomeMode === 'range' ? 'bg-maroon text-white' : 'text-ink/60 hover:bg-cream/40')}>Date to date</button>
+                            </div>
+
+                            {incomeMode === 'month' ? (
+                              <div className="flex items-center gap-2">
+                                <button onClick={() => shiftMonth(-1)} className="border border-ink/10 hover:border-maroon px-2.5 py-1.5 rounded-sm text-xs cursor-pointer" title="Previous month">‹</button>
+                                <input type="month" value={incomeMonth} onChange={(e) => e.target.value && setIncomeMonth(e.target.value)} className="border border-ink/10 rounded-sm px-3 py-1.5 text-xs bg-white focus:outline-none focus:border-maroon" />
+                                <button onClick={() => shiftMonth(1)} className="border border-ink/10 hover:border-maroon px-2.5 py-1.5 rounded-sm text-xs cursor-pointer" title="Next month">›</button>
+                                <button onClick={() => setIncomeMonth(new Date().toISOString().slice(0, 7))} className="text-[10px] font-bold uppercase tracking-wider text-maroon hover:underline cursor-pointer ml-1">This month</button>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2 text-xs">
+                                <label className="text-ink/50 font-semibold">From</label>
+                                <input type="date" value={incomeFrom} onChange={(e) => setIncomeFrom(e.target.value)} className="border border-ink/10 rounded-sm px-3 py-1.5 bg-white focus:outline-none focus:border-maroon" />
+                                <label className="text-ink/50 font-semibold">To</label>
+                                <input type="date" value={incomeTo} onChange={(e) => setIncomeTo(e.target.value)} className="border border-ink/10 rounded-sm px-3 py-1.5 bg-white focus:outline-none focus:border-maroon" />
+                                {(incomeFrom || incomeTo) && (
+                                  <button onClick={() => { setIncomeFrom(''); setIncomeTo(''); }} className="text-[10px] font-bold uppercase tracking-wider text-maroon hover:underline cursor-pointer">Clear</button>
+                                )}
+                              </div>
+                            )}
+
+                            <span className="ml-auto text-[10px] uppercase tracking-widest font-bold text-ink/40">Showing: <span className="text-maroon">{periodLabel}</span></span>
+                          </div>
+
+                          {/* Summary cards */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            {statCard('New projects', String(cur.newProjects.length), 'Projects confirmed in this period')}
+                            {statCard('Revenue booked', inr(cur.revenue), 'Total agreed amount of new projects')}
+                            {statCard('Advance received', inr(cur.advanceNew), 'Advance on the new projects', 'text-green-700')}
+                            {statCard('From previous projects', inr(cur.prevReceived), 'Installments / balance received on older projects', 'text-purple-900')}
+                          </div>
+                          <div className="bg-green-50 border border-green-200 rounded-sm p-5 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <span className="text-[9px] uppercase tracking-widest text-green-900 font-bold block">Total income received in {periodLabel}</span>
+                              <span className="text-[10px] text-green-800/70 italic">
+                                Advance on new {inr(cur.advanceNew)} + installments on new {inr(cur.installNew)} + previous projects {inr(cur.prevReceived)}
+                              </span>
+                            </div>
+                            <span className="text-3xl font-serif font-bold text-green-800">{inr(cur.total)}</span>
+                          </div>
+
+                          {/* New projects */}
+                          <div className="bg-white border border-ink/5 rounded-sm shadow-sm overflow-hidden">
+                            <div className="px-5 py-3 border-b border-ink/10 text-[10px] uppercase tracking-widest font-bold text-ink/60">New projects in this period ({cur.newProjects.length})</div>
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left border-collapse text-xs">
+                                <thead className="bg-cream/30 text-[9px] uppercase tracking-wider font-bold text-ink/60">
+                                  <tr>
+                                    <th className="p-3">Date</th>
+                                    <th className="p-3">Client</th>
+                                    <th className="p-3">Project</th>
+                                    <th className="p-3 text-right">Agreed (₹)</th>
+                                    <th className="p-3 text-right">Advance (₹)</th>
+                                    <th className="p-3 text-right">Balance (₹)</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-ink/5">
+                                  {cur.newProjects.length === 0 ? (
+                                    <tr><td colSpan={6} className="p-6 text-center text-ink/40 italic">No new projects in this period.</td></tr>
+                                  ) : cur.newProjects.map((p, i) => (
+                                    <tr key={p.id || i} className="hover:bg-cream/20">
+                                      <td className="p-3 font-mono text-[11px] text-ink/70">{p.date}</td>
+                                      <td className="p-3 font-bold text-ink/90">{p.clientName}</td>
+                                      <td className="p-3 text-ink/70">{p.requirement || 'N/A'}</td>
+                                      <td className="p-3 text-right font-mono">{inr(Number(p.agreedAmount) || 0)}</td>
+                                      <td className="p-3 text-right font-mono font-bold text-green-700">{inr(Number(p.advanceReceived) || 0)}</td>
+                                      <td className="p-3 text-right font-mono font-bold text-maroon">{inr(Number(p.balanceToBeReceived) || 0)}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+
+                          {/* Payments on previous projects */}
+                          <div className="bg-white border border-ink/5 rounded-sm shadow-sm overflow-hidden">
+                            <div className="px-5 py-3 border-b border-ink/10 text-[10px] uppercase tracking-widest font-bold text-ink/60">Received on previous projects ({cur.fromPrev.length} payments)</div>
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left border-collapse text-xs">
+                                <thead className="bg-cream/30 text-[9px] uppercase tracking-wider font-bold text-ink/60">
+                                  <tr>
+                                    <th className="p-3">Received on</th>
+                                    <th className="p-3">Client</th>
+                                    <th className="p-3">Project</th>
+                                    <th className="p-3">Project date</th>
+                                    <th className="p-3">Type</th>
+                                    <th className="p-3 text-right">Amount (₹)</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-ink/5">
+                                  {cur.fromPrev.length === 0 ? (
+                                    <tr><td colSpan={6} className="p-6 text-center text-ink/40 italic">No payments received on older projects in this period.</td></tr>
+                                  ) : [...cur.fromPrev].sort((a, b) => a.date.localeCompare(b.date)).map((ev, i) => (
+                                    <tr key={(ev.p.id || '') + i} className="hover:bg-cream/20">
+                                      <td className="p-3 font-mono text-[11px] text-ink/70">{ev.date}</td>
+                                      <td className="p-3 font-bold text-ink/90">{ev.p.clientName}</td>
+                                      <td className="p-3 text-ink/70">{ev.p.requirement || 'N/A'}</td>
+                                      <td className="p-3 font-mono text-[11px] text-ink/50">{ev.p.date}</td>
+                                      <td className="p-3 text-ink/60">{ev.kind}</td>
+                                      <td className="p-3 text-right font-mono font-bold text-purple-900">{inr(ev.amount)}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                                {cur.fromPrev.length > 0 && (
+                                  <tfoot className="bg-cream/30 border-t border-ink/10 font-bold text-xs">
+                                    <tr>
+                                      <td colSpan={5} className="p-3 text-right uppercase tracking-wider text-[10px] text-ink/60">Total from previous projects</td>
+                                      <td className="p-3 text-right font-mono text-purple-900">{inr(cur.prevReceived)}</td>
+                                    </tr>
+                                  </tfoot>
+                                )}
+                              </table>
+                            </div>
+                          </div>
+
+                          {/* Month-wise summary */}
+                          <div className="bg-white border border-ink/5 rounded-sm shadow-sm overflow-hidden">
+                            <div className="px-5 py-3 border-b border-ink/10 text-[10px] uppercase tracking-widest font-bold text-ink/60">Month-wise summary (last 12 months)</div>
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left border-collapse text-xs">
+                                <thead className="bg-cream/30 text-[9px] uppercase tracking-wider font-bold text-ink/60">
+                                  <tr>
+                                    <th className="p-3">Month</th>
+                                    <th className="p-3 text-right">New projects</th>
+                                    <th className="p-3 text-right">Revenue booked</th>
+                                    <th className="p-3 text-right">Advance (new)</th>
+                                    <th className="p-3 text-right">From previous</th>
+                                    <th className="p-3 text-right">Total received</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-ink/5">
+                                  {monthRows.map(r => (
+                                    <tr
+                                      key={r.key}
+                                      onClick={() => { setIncomeMode('month'); setIncomeMonth(r.key); }}
+                                      className={'cursor-pointer hover:bg-cream/20 ' + (incomeMode === 'month' && r.key === incomeMonth ? 'bg-maroon/5' : '')}
+                                      title="Click to open this month"
+                                    >
+                                      <td className="p-3 font-bold text-ink/80">{r.label}</td>
+                                      <td className="p-3 text-right font-mono">{r.newProjects.length}</td>
+                                      <td className="p-3 text-right font-mono">{inr(r.revenue)}</td>
+                                      <td className="p-3 text-right font-mono text-green-700">{inr(r.advanceNew)}</td>
+                                      <td className="p-3 text-right font-mono text-purple-900">{inr(r.prevReceived)}</td>
+                                      <td className="p-3 text-right font-mono font-bold text-green-800">{inr(r.total)}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
                     {accountSubTab === 'expenses' && (
                       <div className="flex flex-col gap-6 no-print">
                         {/* Summary Metrics */}
@@ -3936,6 +4194,130 @@ const AdminDashboard = () => {
                   </button>
                 </div>
               </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Balance Due Projects Modal */}
+      <AnimatePresence>
+        {showDueModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowDueModal(false)}
+              className="absolute inset-0 bg-ink/40 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="bg-white w-full max-w-4xl p-6 sm:p-8 rounded-sm shadow-2xl relative z-10 border border-ink/5 flex flex-col max-h-[85vh]"
+            >
+              <div className="flex justify-between items-center pb-4 border-b border-ink/10">
+                <div>
+                  <h3 className="text-lg font-serif text-ink/90 font-bold">Balance Due: Project-wise</h3>
+                  <p className="text-[10px] text-ink/50 uppercase tracking-wider font-medium">
+                    {dueProjects.length} {dueProjects.length === 1 ? 'project' : 'projects'} with pending payment
+                    {(ledgerStartDateFilter || ledgerEndDateFilter) ? ' (date filter applied)' : ''}
+                  </p>
+                </div>
+                <button onClick={() => setShowDueModal(false)} className="text-ink/40 hover:text-ink cursor-pointer p-1 rounded-sm transition-colors">
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 my-5">
+                <div className="bg-maroon/5 border border-maroon/15 p-3.5 rounded-sm flex flex-col">
+                  <span className="text-[9px] uppercase tracking-wider font-bold text-maroon/70">Total Balance Due</span>
+                  <span className="text-lg font-serif font-bold text-maroon mt-0.5">₹{dueProjectsTotal.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="bg-cream/20 border border-ink/5 p-3.5 rounded-sm flex flex-col">
+                  <span className="text-[9px] uppercase tracking-wider font-bold text-ink/40">Projects with due</span>
+                  <span className="text-lg font-serif font-bold text-ink/80 mt-0.5">{dueProjects.length}</span>
+                </div>
+                <div className="bg-cream/20 border border-ink/5 p-3.5 rounded-sm flex flex-col col-span-2 sm:col-span-1">
+                  <span className="text-[9px] uppercase tracking-wider font-bold text-ink/40">Highest single due</span>
+                  <span className="text-lg font-serif font-bold text-ink/80 mt-0.5">₹{(dueProjects[0]?.due || 0).toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto border border-ink/10 rounded-sm">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="bg-cream/30 sticky top-0 border-b border-ink/10 text-[9px] uppercase tracking-wider font-bold text-ink/60">
+                    <tr>
+                      <th className="p-3">#</th>
+                      <th className="p-3">Date</th>
+                      <th className="p-3">Client / Contact</th>
+                      <th className="p-3">Project Requirement</th>
+                      <th className="p-3 text-right">Agreed (₹)</th>
+                      <th className="p-3 text-right">Collected (₹)</th>
+                      <th className="p-3 text-right">Balance Due (₹)</th>
+                      <th className="p-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-ink/5">
+                    {dueProjects.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="p-8 text-center text-xs text-ink/40 italic">No pending balance. All projects are fully paid.</td>
+                      </tr>
+                    ) : (
+                      dueProjects.map(({ p, collected, due }, idx) => (
+                        <tr key={p.id || idx} className="hover:bg-maroon/5 transition-colors">
+                          <td className="p-3 text-ink/50 font-mono text-[11px]">{idx + 1}</td>
+                          <td className="p-3 text-ink/70 font-mono text-[11px]">{p.date || 'N/A'}</td>
+                          <td className="p-3">
+                            <p className="font-bold text-ink/90 text-xs">{p.clientName}</p>
+                            <p className="text-[10px] text-ink/50">{p.clientNumber || 'No phone'}</p>
+                          </td>
+                          <td className="p-3">
+                            <p className="font-semibold text-ink/80 text-xs">{p.requirement || 'N/A'}</p>
+                            {p.businessCategory && <span className="text-[9px] text-ink/40">{p.businessCategory}</span>}
+                          </td>
+                          <td className="p-3 text-right font-mono font-medium">₹{(p.agreedAmount || 0).toLocaleString('en-IN')}</td>
+                          <td className="p-3 text-right font-mono font-bold text-green-700">₹{collected.toLocaleString('en-IN')}</td>
+                          <td className="p-3 text-right font-mono font-bold text-maroon">₹{due.toLocaleString('en-IN')}</td>
+                          <td className="p-3 text-right">
+                            <button
+                              onClick={() => {
+                                setShowDueModal(false);
+                                setViewingLedger(p);
+                                setShowViewLedgerModal(true);
+                              }}
+                              className="border border-maroon/20 hover:border-maroon/50 text-maroon p-1.5 rounded-sm hover:bg-maroon/5 transition-all cursor-pointer text-[10px] font-semibold flex items-center gap-1 ml-auto"
+                              title="View Complete Project Details"
+                            >
+                              <Eye size={11} />
+                              <span>View</span>
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                  {dueProjects.length > 0 && (
+                    <tfoot className="bg-cream/30 border-t border-ink/10 font-bold text-xs">
+                      <tr>
+                        <td colSpan={6} className="p-3 text-right uppercase tracking-wider text-[10px] text-ink/60">Total balance due</td>
+                        <td className="p-3 text-right font-mono text-maroon">₹{dueProjectsTotal.toLocaleString('en-IN')}</td>
+                        <td />
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+
+              <div className="flex justify-end pt-4 border-t border-ink/10 mt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowDueModal(false)}
+                  className="bg-ink/80 text-white hover:bg-ink px-5 py-2 rounded-sm text-xs uppercase tracking-widest font-bold transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
             </motion.div>
           </div>
         )}
