@@ -3597,7 +3597,7 @@ const AdminDashboard = () => {
                                   </p>
                                   <p className="flex items-center gap-1.5">
                                     <strong className="text-ink/85 font-semibold text-[10px] uppercase tracking-wider w-14">Website:</strong>
-                                    <span className="font-mono text-ink/90">www.ascendmedialabs.in</span>
+                                    <span className="font-mono text-ink/90">ascendmedialabs.com</span>
                                   </p>
                                 </div>
                               </div>

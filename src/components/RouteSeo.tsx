@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { SERVICE_DETAILS } from '../data/serviceDetails';
 import { COURSES } from '../data/courses';
 import { COURSE_DETAILS } from '../data/courseDetails';
+import { FAQS } from '../data/faqs';
 import { EDUTECH_URL, MAIN_URL, IS_EDUTECH_HOST } from '../constants';
 
 interface Meta {
@@ -135,25 +136,90 @@ const crumbs = (pathname: string): [string, string][] => {
   return trail;
 };
 
-const setBreadcrumbLd = (base: string, trail: [string, string][]) => {
-  const ID = 'route-breadcrumb-ld';
-  document.getElementById(ID)?.remove();
-  if (trail.length === 0) return;
-  const items: [string, string][] = [['Home', '/'], ...trail];
+const setLd = (id: string, data: object | null) => {
+  document.getElementById(id)?.remove();
+  if (!data) return;
   const el = document.createElement('script');
   el.type = 'application/ld+json';
-  el.id = ID;
-  el.text = JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: items.map(([name, p], i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      name,
-      item: base + p,
-    })),
-  });
+  el.id = id;
+  el.text = JSON.stringify(data);
   document.head.appendChild(el);
+};
+
+const breadcrumbLd = (base: string, trail: [string, string][]) =>
+  trail.length === 0
+    ? null
+    : {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [['Home', '/'] as [string, string], ...trail].map(([name, p], i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name,
+          item: base + p,
+        })),
+      };
+
+const ORG_ID = 'https://ascendmedialabs.com/#organization';
+const AP_CITIES = ["Ichchapuram","Palasa","Kasibugga","Srikakulam","Vizianagaram","Visakhapatnam","Anakapalle","Kakinada","Rajahmundry","Amalapuram","Eluru","Bhimavaram","Machilipatnam","Vijayawada","Guntur","Tenali","Ongole","Nellore","Tirupati","Chittoor","Kadapa","Anantapur","Kurnool","Nandyal"];
+const TS_CITIES = ["Hyderabad","Secunderabad","Warangal","Karimnagar","Nizamabad","Khammam","Nalgonda","Mahbubnagar","Adilabad","Siddipet","Suryapet","Ramagundam","Sangareddy"];
+const AREAS = [
+  { '@type': 'State', name: 'Andhra Pradesh' },
+  { '@type': 'State', name: 'Telangana' },
+  { '@type': 'State', name: 'Karnataka' },
+  ...[...AP_CITIES, ...TS_CITIES, 'Bengaluru'].map((name) => ({ '@type': 'City', name })),
+];
+
+/** Page-specific schema, only for content that is visible on that page. */
+const pageLd = (pathname: string, url: string, title: string, description: string): object | null => {
+  const path = pathname.replace(/\/+$/, '') || '/';
+
+  if (path === '/about') {
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'AboutPage',
+      '@id': url + '#webpage',
+      url,
+      name: title,
+      description,
+      isPartOf: { '@id': 'https://ascendmedialabs.com/#website' },
+      mainEntity: { '@id': ORG_ID },
+    };
+  }
+
+  if (path === '/' && !IS_EDUTECH_HOST) {
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: FAQS.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
+    };
+  }
+
+  const svc = path.match(/^\/services\/([^/]+)$/);
+  if (svc) {
+    const s = SERVICE_DETAILS.find((x) => x.slug === svc[1]);
+    if (s) {
+      return {
+        '@context': 'https://schema.org',
+        '@type': 'Service',
+        '@id': url + '#service',
+        name: s.navLabel,
+        serviceType: s.navLabel,
+        url,
+        description,
+        provider: { '@id': ORG_ID },
+        areaServed: AREAS,
+        ...(s.slug === 'web-development'
+          ? { offers: { '@type': 'Offer', priceCurrency: 'INR', price: '4995', description: 'Websites start from ₹4,995' } }
+          : {}),
+      };
+    }
+  }
+  return null;
 };
 
 /**
@@ -193,7 +259,8 @@ export default function RouteSeo() {
     setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description);
     setMeta('meta[name="twitter:url"]', 'name', 'twitter:url', url);
     setCanonical(url);
-    setBreadcrumbLd(base, crumbs(pathname));
+    setLd('route-breadcrumb-ld', breadcrumbLd(base, crumbs(pathname)));
+    setLd('route-page-ld', pageLd(pathname, url, title, description));
     setMeta(
       'meta[name="robots"]',
       'name',

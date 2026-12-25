@@ -1,6 +1,6 @@
 import React from 'react';
 import { SmartLink as Link } from './SmartLink';
-import { Instagram, Linkedin, Facebook, Phone, Mail, MapPin, Clock, ArrowUpRight } from 'lucide-react';
+import { Instagram, Linkedin, Facebook, Youtube, Phone, Mail, MapPin, Clock, ArrowUpRight } from 'lucide-react';
 import { LOGO, EDUTECH_URL } from '../constants';
 
 const PHONE_DISPLAY = '+91 76758 52618';
@@ -12,6 +12,7 @@ const INSTAGRAM_URL = 'https://www.instagram.com/ascend_media_labs?igsh=aTk0cmU4
 // An icon whose URL is empty still shows but is not clickable (no fake links)
 const LINKEDIN_URL = 'https://www.linkedin.com/company/ascend-media-labs/';
 const FACEBOOK_URL = 'https://www.facebook.com/share/1FKd6s98qY/';
+const YOUTUBE_URL = 'https://www.youtube.com/@CodewithAscendMediaLabs';
 const WHATSAPP_URL = `https://wa.me/${PHONE_LINK.replace('+', '')}?text=${encodeURIComponent('Hi Ascend Media Labs, I would like to discuss a project.')}`;
 
 // WhatsApp glyph: speech bubble with a handset inside (lucide has no brand icon for it)
@@ -30,6 +31,7 @@ const socials = [
   { label: 'WhatsApp', href: WHATSAPP_URL, icon: <WhatsAppIcon size={21} />, external: true, bg: 'bg-[#25D366]', glow: 'hover:shadow-[0_8px_24px_-6px_rgba(37,211,102,0.65)]' },
   { label: 'LinkedIn', href: LINKEDIN_URL, icon: <Linkedin size={19} />, external: true, bg: 'bg-[#0A66C2]', glow: 'hover:shadow-[0_8px_24px_-6px_rgba(10,102,194,0.65)]' },
   { label: 'Facebook', href: FACEBOOK_URL, icon: <Facebook size={19} />, external: true, bg: 'bg-[#1877F2]', glow: 'hover:shadow-[0_8px_24px_-6px_rgba(24,119,242,0.65)]' },
+  { label: 'YouTube', href: YOUTUBE_URL, icon: <Youtube size={20} />, external: true, bg: 'bg-[#FF0000]', glow: 'hover:shadow-[0_8px_24px_-6px_rgba(255,0,0,0.6)]' },
   { label: 'Email us', href: GMAIL_URL, icon: <Mail size={19} />, external: true, bg: 'bg-[#EA4335]', glow: 'hover:shadow-[0_8px_24px_-6px_rgba(234,67,53,0.65)]' },
 ];
 
