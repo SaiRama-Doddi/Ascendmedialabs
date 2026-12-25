@@ -32,45 +32,165 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": ["ProfessionalService", "Organization"],
-      "name": "Ascend Media Labs",
-      "url": "https://ascendmedialabs.com",
-      "logo": "https://ascendmedialabs.com/logo-main.png",
-      "image": "https://ascendmedialabs.com/logo-main.png",
-      "description": "Get a complete digital marketing service with custom website development. We drive results through SEO, Meta Ads, Google Ads, image editing, and video editing.",
-      "telephone": "+917675852618",
-      "email": "reachus@ascendmedialabs.com",
-      "priceRange": "₹₹",
-      "address": {
-        "@type": "PostalAddress",
-        "addressLocality": "Visakhapatnam",
-        "addressRegion": "Andhra Pradesh",
-        "addressCountry": "IN"
-      },
-      "sameAs": [
-        "https://www.instagram.com/ascend_media_labs",
-        "https://www.linkedin.com/company/ascend-media-labs/",
-        "https://www.facebook.com/share/1FKd6s98qY/"
-      ],
-      "knowsAbout": [
-        "Web Development Agency",
-        "Digital marketing services",
-        "High-speed website development",
-        "Mobile-responsive web design",
-        "UI/UX branding",
-        "Targeted lead generation",
-        "Maximize advertising ROI",
-        "Drive organic traffic",
-        "Increase Google rankings",
-        "Seo Marketing",
-        "Social Media Marketing",
-        "Google Ads",
-        "Image Editing",
-        "Video Editing",
-        "Content Marketing",
-        "Meta Ads",
-        "Linkedin Marketing",
-        "Quick Commerce"
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://ascendmedialabs.com/#organization",
+          "name": "Ascend Media Labs",
+          "url": "https://ascendmedialabs.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "@id": "https://ascendmedialabs.com/#logo",
+            "url": "https://ascendmedialabs.com/logo-main.png",
+            "contentUrl": "https://ascendmedialabs.com/logo-main.png",
+            "caption": "Ascend Media Labs"
+          },
+          "image": {
+            "@id": "https://ascendmedialabs.com/#logo"
+          },
+          "description": "Get a complete digital marketing service with custom website development. We drive results through SEO, Meta Ads, Google Ads, image editing, and video editing.",
+          "email": "reachus@ascendmedialabs.com",
+          "contactPoint": [
+            {
+              "@type": "ContactPoint",
+              "telephone": "+917675852618",
+              "email": "reachus@ascendmedialabs.com",
+              "contactType": "customer service",
+              "areaServed": "IN",
+              "availableLanguage": [
+                "English",
+                "Telugu",
+                "Hindi"
+              ]
+            }
+          ],
+          "sameAs": [
+            "https://www.instagram.com/ascend_media_labs",
+            "https://www.linkedin.com/company/ascend-media-labs/",
+            "https://www.facebook.com/share/1FKd6s98qY/"
+          ],
+          "knowsAbout": [
+            "Web Development",
+            "Digital Marketing",
+            "SEO",
+            "Social Media Marketing",
+            "Google Ads",
+            "Meta Ads",
+            "UI/UX Design and Branding",
+            "Mobile App Development",
+            "Image Editing",
+            "Video Editing",
+            "Content Marketing",
+            "Quick Commerce"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://ascendmedialabs.com/#website",
+          "url": "https://ascendmedialabs.com/",
+          "name": "Ascend Media Labs",
+          "description": "Get a complete digital marketing service with custom website development. We drive results through SEO, Meta Ads, Google Ads, image editing, and video editing.",
+          "inLanguage": "en-IN",
+          "publisher": {
+            "@id": "https://ascendmedialabs.com/#organization"
+          }
+        },
+        {
+          "@type": "ProfessionalService",
+          "@id": "https://ascendmedialabs.com/#localbusiness",
+          "name": "Ascend Media Labs",
+          "url": "https://ascendmedialabs.com/",
+          "image": "https://ascendmedialabs.com/logo-main.png",
+          "logo": "https://ascendmedialabs.com/logo-main.png",
+          "description": "Get a complete digital marketing service with custom website development. We drive results through SEO, Meta Ads, Google Ads, image editing, and video editing.",
+          "telephone": "+917675852618",
+          "email": "reachus@ascendmedialabs.com",
+          "priceRange": "₹₹",
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Visakhapatnam",
+            "addressRegion": "Andhra Pradesh",
+            "addressCountry": "IN"
+          },
+          "areaServed": [
+            {
+              "@type": "AdministrativeArea",
+              "name": "Andhra Pradesh"
+            },
+            {
+              "@type": "AdministrativeArea",
+              "name": "Telangana"
+            },
+            {
+              "@type": "City",
+              "name": "Visakhapatnam"
+            },
+            {
+              "@type": "City",
+              "name": "Hyderabad"
+            },
+            {
+              "@type": "City",
+              "name": "Vijayawada"
+            }
+          ],
+          "parentOrganization": {
+            "@id": "https://ascendmedialabs.com/#organization"
+          },
+          "sameAs": [
+            "https://www.instagram.com/ascend_media_labs",
+            "https://www.linkedin.com/company/ascend-media-labs/",
+            "https://www.facebook.com/share/1FKd6s98qY/"
+          ],
+          "hasOfferCatalog": {
+            "@type": "OfferCatalog",
+            "name": "Digital services",
+            "itemListElement": [
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "Web Development"
+                }
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "Digital Marketing"
+                }
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "SEO Marketing"
+                }
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "UI/UX & Branding"
+                }
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "Mobile Apps"
+                }
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "Image & Video Editing"
+                }
+              }
+            ]
+          }
+        }
       ]
     }
     </script>

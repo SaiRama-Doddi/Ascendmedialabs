@@ -108,6 +108,54 @@ const setCanonical = (href: string) => {
   el.href = href;
 };
 
+/** Trail of [name, path] pairs for BreadcrumbList structured data. */
+const crumbs = (pathname: string): [string, string][] => {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  if (path === '/' || path.startsWith('/admin')) return [];
+  const trail: [string, string][] = [];
+
+  const svc = path.match(/^\/services\/([^/]+)$/);
+  if (svc) {
+    const s = SERVICE_DETAILS.find((x) => x.slug === svc[1]);
+    if (s) return [['Services', '/services'], [s.navLabel, path]];
+  }
+  const course = path.match(/^\/edutech\/([^/]+)$/);
+  if (course) {
+    const c = COURSES.find((x) => x.id === course[1]);
+    if (c) return [['Edutech', '/edutech'], [c.title, path]];
+  }
+  const names: Record<string, string> = {
+    '/about': 'About',
+    '/services': 'Services',
+    '/portfolio': 'Portfolio',
+    '/contact': 'Contact',
+    '/edutech': 'Edutech',
+  };
+  if (names[path]) trail.push([names[path], path]);
+  return trail;
+};
+
+const setBreadcrumbLd = (base: string, trail: [string, string][]) => {
+  const ID = 'route-breadcrumb-ld';
+  document.getElementById(ID)?.remove();
+  if (trail.length === 0) return;
+  const items: [string, string][] = [['Home', '/'], ...trail];
+  const el = document.createElement('script');
+  el.type = 'application/ld+json';
+  el.id = ID;
+  el.text = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(([name, p], i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name,
+      item: base + p,
+    })),
+  });
+  document.head.appendChild(el);
+};
+
 /**
  * Updates <title>, description, canonical, Open Graph and Twitter tags on every route change.
  * The homepage keeps whatever index.html ships with, so it is never altered.
@@ -145,6 +193,7 @@ export default function RouteSeo() {
     setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description);
     setMeta('meta[name="twitter:url"]', 'name', 'twitter:url', url);
     setCanonical(url);
+    setBreadcrumbLd(base, crumbs(pathname));
     setMeta(
       'meta[name="robots"]',
       'name',
