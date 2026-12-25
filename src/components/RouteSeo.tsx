@@ -160,7 +160,7 @@ const breadcrumbLd = (base: string, trail: [string, string][]) =>
         })),
       };
 
-const ORG_ID = 'https://ascendmedialabs.com/#organization';
+const ORG_ID = 'https://www.ascendmedialabs.com/#organization';
 const AP_CITIES = ["Ichchapuram","Palasa","Kasibugga","Srikakulam","Vizianagaram","Visakhapatnam","Anakapalle","Kakinada","Rajahmundry","Amalapuram","Eluru","Bhimavaram","Machilipatnam","Vijayawada","Guntur","Tenali","Ongole","Nellore","Tirupati","Chittoor","Kadapa","Anantapur","Kurnool","Nandyal"];
 const TS_CITIES = ["Hyderabad","Secunderabad","Warangal","Karimnagar","Nizamabad","Khammam","Nalgonda","Mahbubnagar","Adilabad","Siddipet","Suryapet","Ramagundam","Sangareddy"];
 const AREAS = [
@@ -182,7 +182,7 @@ const pageLd = (pathname: string, url: string, title: string, description: strin
       url,
       name: title,
       description,
-      isPartOf: { '@id': 'https://ascendmedialabs.com/#website' },
+      isPartOf: { '@id': 'https://www.ascendmedialabs.com/#website' },
       mainEntity: { '@id': ORG_ID },
     };
   }

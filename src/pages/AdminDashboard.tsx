@@ -1186,7 +1186,7 @@ const AdminDashboard = () => {
             ))}
           </nav>
           <a
-            href={window.location.hostname === 'localhost' ? '/' : 'https://ascendmedialabs.com'}
+            href={window.location.hostname === 'localhost' ? '/' : 'https://www.ascendmedialabs.com'}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-3 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-ink/60 hover:text-maroon hover:bg-cream/40 rounded-sm mt-4 border-t border-dashed border-ink/10"

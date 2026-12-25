@@ -1,5 +1,5 @@
 # robots.txt for Ascend Media Labs
-# https://ascendmedialabs.com/
+# https://www.ascendmedialabs.com/
 
 User-agent: *
 Allow: /
@@ -35,4 +35,4 @@ User-agent: Bingbot
 Allow: /
 
 # Sitemap
-Sitemap: https://ascendmedialabs.com/sitemap.xml
+Sitemap: https://www.ascendmedialabs.com/sitemap.xml
