@@ -23,7 +23,7 @@ router.get('/home', route(async req => {
     today: await todayFor(e),
     balances: await currentBalances(e),
     pendingLeaves: (await one(`SELECT COUNT(*) AS n FROM hrm_leaves WHERE employee_id = ? AND status = 'Pending'`, [e.id])).n,
-    holidays: (await holidaysFor(e, today.slice(0, 4))).filter(h => h.date >= today).slice(0, 4),
+    holidays: [...await holidaysFor(e, today.slice(0, 4)), ...await holidaysFor(e, Number(today.slice(0, 4)) + 1)].filter(h => h.date >= today).slice(0, 4),
     announcements: (await publishedFor(e)).slice(0, 3),
     recent: await q('SELECT work_date, first_in, last_out, worked_minutes FROM hrm_attendance WHERE employee_id = ? ORDER BY work_date DESC LIMIT 7', [e.id]),
     payslip: await one(`SELECT id, month, net, status FROM hrm_payroll WHERE employee_id = ? AND status IN ('Finalized','Partially Paid','Paid') ORDER BY month DESC LIMIT 1`, [e.id]),
