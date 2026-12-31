@@ -4,6 +4,7 @@ import ExcelJS from 'exceljs';
 import { isDeepStrictEqual } from 'node:util';
 import { TABLES, getPool, saveRecord, getRecord } from './db.js';
 import { requireAdmin, isPrimaryWithOtp } from './auth.js';
+import { safe } from './safe.js';
 
 export const readBackup = async buffer => {
   const workbook = new ExcelJS.Workbook();
@@ -61,7 +62,7 @@ export const importRecords = async (db, records) => {
 
 export const importRoutes = app => {
   const body = express.raw({ type: () => true, limit: '50mb' });
-  app.post('/api/import', requireAdmin, body, async (req, res) => {
+  app.post('/api/import', requireAdmin, body, safe(async (req, res) => {
     if (!isPrimaryWithOtp(req.session)) return res.status(403).json({ error: 'Verify the OTP to upload data.' });
     let records;
     try {
@@ -73,5 +74,5 @@ export const importRoutes = app => {
     const counts = {};
     records.forEach(r => { counts[r.table] = (counts[r.table] || 0) + 1; });
     res.json({ total: records.length, counts, totals: totals(records), saved: req.query.save === '1' });
-  });
+  }));
 };

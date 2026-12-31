@@ -5,6 +5,9 @@ import { auth, onAuthStateChanged, signOut } from '../services/auth';
 import { downloadExcel, ALL_COLLECTIONS } from '../services/excelExport';
 import { portfolioService, ClientProjectFinancial, PaymentInstallment, Expense } from '../services/portfolioService';
 import { Project, Brand, LOGO } from '../constants';
+import AdminSidebar, { PAGE_META } from '../components/admin/AdminSidebar';
+import AdminOverview from '../components/admin/AdminOverview';
+import '../admin.css';
 import { motion, AnimatePresence } from 'motion/react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
@@ -1145,102 +1148,42 @@ const AdminDashboard = () => {
     r.phone?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const handleSelectTab = (id: string) => {
+    if (id === 'account') {
+      if (user?.email !== 'ascendmedialabsinfo@gmail.com') {
+        alert('Access Denied. Only the primary administrator account (ascendmedialabsinfo@gmail.com) is eligible to view the Account section.');
+        return;
+      }
+      if (!isOtpVerified) handleTriggerOtp();
+      else setActiveTab('account');
+    } else {
+      setActiveTab(id as any);
+      setSearchTerm('');
+    }
+  };
+
   return (
-    <div className="h-screen w-screen overflow-hidden bg-cream flex flex-col md:flex-row relative">
-      {/* Sidebar Section */}
-      <aside className="w-full md:w-64 h-auto md:h-full bg-white border-b md:border-b-0 md:border-r border-ink/5 flex flex-col justify-between shrink-0 z-20 overflow-y-auto">
-        <div className="p-6">
-          <div className="flex items-center gap-3 mb-8 select-none group">
-            <div className="w-9 h-9 rounded-sm bg-maroon flex items-center justify-center text-white font-serif font-bold text-lg tracking-tighter shrink-0 transition-transform group-hover:scale-105 border border-maroon">
-              A
-            </div>
-            <div>
-              <p className="text-xs font-serif font-bold text-maroon uppercase tracking-wider leading-none">Ascend</p>
-              <p className="text-[8px] uppercase tracking-widest text-ink/40 mt-1 leading-none font-semibold">Media Labs</p>
-            </div>
-          </div>
-
-          {/* Navigation Links */}
-          <nav className="flex flex-col gap-1.5">
-            {[
-              { id: 'overview', name: 'Overview', icon: <LayoutDashboard size={16} /> },
-              { id: 'projects', name: 'Projects', icon: <Briefcase size={16} /> },
-              { id: 'brands', name: 'Partner Brands', icon: <Sparkles size={16} /> },
-              { id: 'inquiries', name: 'Leads / Inquiries', icon: <Mail size={16} />, badge: newInquiries > 0 ? newInquiries : undefined },
-              { id: 'edutech_reg', name: 'Course Registrations', icon: <GraduationCap size={16} />, badge: newRegistrations > 0 ? newRegistrations : undefined },
-              { id: 'account', name: 'Account', icon: <User size={16} /> },
-              { id: 'settings', name: 'Settings', icon: <Settings size={16} /> }
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => {
-                  if (tab.id === 'account') {
-                    if (user?.email !== 'ascendmedialabsinfo@gmail.com') {
-                      alert('Access Denied. Only the primary administrator account (ascendmedialabsinfo@gmail.com) is eligible to view the Account section.');
-                      return;
-                    }
-                    if (!isOtpVerified) {
-                      handleTriggerOtp();
-                    } else {
-                      setActiveTab('account');
-                    }
-                  } else {
-                    setActiveTab(tab.id as any);
-                    setSearchTerm('');
-                  }
-                }}
-                className={`flex items-center justify-between px-4 py-3 rounded-sm text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
-                  activeTab === tab.id 
-                    ? 'bg-maroon/5 text-maroon border-l-2 border-maroon' 
-                    : 'text-ink/60 hover:text-maroon hover:bg-cream/40'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  {tab.icon}
-                  <span>{tab.name}</span>
-                </div>
-                {tab.badge && (
-                  <span className="bg-maroon text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            ))}
-          </nav>
-          <a
-            href={window.location.hostname === 'localhost' ? '/' : 'https://www.ascendmedialabs.com'}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-3 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-ink/60 hover:text-maroon hover:bg-cream/40 rounded-sm mt-4 border-t border-dashed border-ink/10"
-          >
-            <Globe size={16} />
-            <span>View Live Website</span>
-          </a>
-        </div>
-
-        {/* Profile Card */}
-        <div className="p-6 border-t border-ink/5 bg-cream/10 flex items-center gap-3 truncate">
-          <div className="w-9 h-9 rounded-full bg-maroon/10 border border-maroon/20 flex items-center justify-center font-bold text-maroon text-xs shrink-0">
-            {user?.email ? user.email[0].toUpperCase() : 'A'}
-          </div>
-          <div className="truncate">
-            <p className="text-[10px] uppercase tracking-wider font-bold text-ink/80 leading-none">Administrator</p>
-            <p className="text-[9px] text-ink/40 mt-1.5 truncate font-mono">{user?.email}</p>
-          </div>
-        </div>
-      </aside>
+    <div className="admin-shell h-screen w-screen overflow-hidden flex flex-col md:flex-row relative">
+      <AdminSidebar
+        active={activeTab}
+        badges={{ inquiries: newInquiries, edutech_reg: newRegistrations }}
+        email={user?.email}
+        locked={!isOtpVerified}
+        siteUrl={window.location.hostname === 'localhost' ? '/' : 'https://www.ascendmedialabs.com'}
+        onSelect={handleSelectTab}
+        onLogout={handleLogout}
+      />
 
       {/* Main Workspace */}
       <main className="flex-grow flex flex-col min-w-0 h-full overflow-hidden">
         {/* Top Header Bar */}
-        <header className="bg-white border-b border-ink/5 px-6 py-4 flex flex-col sm:flex-row justify-between items-center gap-4 z-10 shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="text-xs uppercase tracking-widest font-bold text-ink/40">Portal</span>
-            <span className="text-ink/20">/</span>
-            <span className="text-xs uppercase tracking-widest font-bold text-maroon">{activeTab === 'brands' ? 'Partner Brands' : activeTab}</span>
+        <header className="bg-white/90 backdrop-blur border-b border-ink/8 px-4 md:px-8 py-3.5 flex flex-col xl:flex-row justify-between xl:items-center gap-3 z-10 shrink-0 no-print">
+          <div className="shrink-0">
+            <h1 className="text-xl font-bold leading-tight">{PAGE_META[activeTab].title}</h1>
+            <p className="text-xs text-ink/50">{PAGE_META[activeTab].hint}</p>
           </div>
 
-          <div className="flex items-center gap-3.5 w-full sm:w-auto justify-end flex-wrap">
+          <div className="flex items-center gap-2.5 w-full xl:w-auto xl:justify-end flex-wrap">
             {pageExports[activeTab] && (
               <button
                 onClick={() => handleExcelDownload(...pageExports[activeTab])}
@@ -1305,32 +1248,12 @@ const AdminDashboard = () => {
               </button>
             )}
 
-            {/* Separator and Admin Info / Logout button */}
-            <div className="flex items-center gap-3 border-l border-ink/10 pl-3.5">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-maroon/10 border border-maroon/20 flex items-center justify-center font-bold text-maroon text-xs shrink-0" title={user?.email || 'Admin'}>
-                  {user?.email ? user.email[0].toUpperCase() : 'A'}
-                </div>
-                <div className="hidden lg:block text-left shrink-0">
-                  <p className="text-[10px] font-bold text-ink/80 leading-none">Admin</p>
-                  <p className="text-[8px] text-ink/40 font-mono mt-0.5">{user?.email ? user.email.split('@')[0] : 'ascend'}</p>
-                </div>
-              </div>
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-1.5 border border-maroon/25 hover:border-maroon text-maroon hover:bg-maroon/5 py-1.5 px-3 rounded-sm text-[10px] font-bold uppercase tracking-widest transition-all cursor-pointer shadow-xs ml-1"
-                title="Sign Out of Portal"
-              >
-                <LogOut size={12} />
-                <span>Logout</span>
-              </button>
-            </div>
           </div>
         </header>
 
         {/* Workspace Content Area */}
-        <div className="grow overflow-y-auto p-6 md:p-8">
-          <div className="max-w-6xl mx-auto">
+        <div className="grow overflow-y-auto p-4 md:p-8">
+          <div className="max-w-[90rem] mx-auto">
             <AnimatePresence>
               {error && (
                 <motion.div 
@@ -1364,194 +1287,19 @@ const AdminDashboard = () => {
               <p className="text-xs uppercase tracking-widest font-bold">Synchronizing Datastore...</p>
             </div>
           ) : (
-            <div className="max-w-6xl mx-auto">
+            <div className="max-w-[90rem] mx-auto">
               
               {/* TAB 1: OVERVIEW */}
               {activeTab === 'overview' && (
-                <div className="flex flex-col gap-8">
-                  {/* Domain & Server Renewal Reminders (Upcoming in 30 Days) */}
-                  {(() => {
-                    const thirtyDaysFromNow = new Date();
-                    thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
-                    const today = new Date();
-                    today.setHours(0,0,0,0);
-
-                    // Find upcoming renewals
-                    const upcomingRenewals = clientProjects.filter(p => {
-                      if (!p.renewalDate) return false;
-                      const renDate = new Date(p.renewalDate);
-                      return renDate >= today && renDate <= thirtyDaysFromNow;
-                    });
-
-                    if (upcomingRenewals.length === 0) return null;
-
-                    return (
-                      <div className="bg-amber-50 border border-amber-200/50 p-5 rounded-sm animate-fade-in flex flex-col gap-3 shadow-xs">
-                        <div className="flex items-center gap-2 text-amber-800">
-                          <AlertCircle size={16} className="shrink-0" />
-                          <h4 className="text-xs uppercase tracking-widest font-bold">Upcoming Renewals (Next 30 Days)</h4>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                          {upcomingRenewals.map((proj) => {
-                            const diffTime = new Date(proj.renewalDate).getTime() - today.getTime();
-                            const daysRemaining = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
-                            return (
-                              <div key={proj.id} className="bg-white p-3 border border-amber-100 rounded-sm shadow-xs flex justify-between items-center hover:shadow-sm transition-shadow">
-                                <div className="truncate pr-2">
-                                  <h5 className="text-xs font-bold text-ink/80 truncate" title={proj.domainName}>{proj.domainName || 'No Domain Name'}</h5>
-                                  <p className="text-[9px] text-ink/50 mt-0.5 truncate">{proj.clientName}</p>
-                                  <p className="text-[10px] text-ink/75 font-semibold mt-1">Cost: ₹{proj.serverAmount.toLocaleString('en-IN')}</p>
-                                </div>
-                                <div className="text-right shrink-0">
-                                  <span className="text-[9px] font-bold text-amber-800 font-mono bg-amber-50 px-1.5 py-0.5 rounded-sm">
-                                    {daysRemaining === 0 ? 'Today' : `in ${daysRemaining} days`}
-                                  </span>
-                                  <p className="text-[9px] text-ink/40 font-mono mt-1.5">{proj.renewalDate}</p>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                    {[
-                      { label: 'Total Portfolio Projects', value: totalProjects, sub: 'Syncing with Firestore', color: 'text-maroon', icon: <Briefcase size={16} /> },
-                      { label: 'Inquiries Received', value: totalInquiries, sub: 'Customer leads captured', color: 'text-ink', icon: <MessageSquare size={16} /> },
-                      { label: 'Unread Lead Inquiries', value: newInquiries, sub: 'Awaiting outreach', color: 'text-amber-600', icon: <Mail size={16} /> },
-                      { label: 'Course Registrations', value: totalRegistrations, sub: 'Edutech student signups', color: 'text-maroon', icon: <GraduationCap size={16} /> },
-                      { label: 'New Registrations', value: newRegistrations, sub: 'Uncontacted students', color: 'text-emerald-700', icon: <User size={16} /> }
-                    ].map((stat, idx) => (
-                      <div key={idx} className="bg-white p-5 rounded-sm border border-ink/5 shadow-sm flex flex-col justify-between">
-                        <div className="flex justify-between items-start text-ink/30 mb-2">
-                          <span className="text-[9px] uppercase tracking-widest font-bold text-ink/40">{stat.label}</span>
-                          {stat.icon}
-                        </div>
-                        <div>
-                          <p className={`text-2xl md:text-3xl font-serif font-bold ${stat.color}`}>{stat.value}</p>
-                          <p className="text-[10px] text-ink/40 mt-1 leading-tight">{stat.sub}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                    {/* Project Category Distribution chart */}
-                    <div className="bg-white border border-ink/5 p-6 rounded-sm shadow-sm lg:col-span-7">
-                      <div className="flex items-center gap-2 mb-6 text-maroon">
-                        <BarChart2 size={16} />
-                        <h3 className="text-sm uppercase tracking-widest font-bold text-ink">Project Category Distribution</h3>
-                      </div>
-                      
-                      {categoriesList.length === 0 ? (
-                        <div className="py-12 text-center text-xs text-ink/40 font-medium uppercase tracking-wider">
-                          No category metrics available.
-                        </div>
-                      ) : (
-                        <div className="flex flex-col gap-5">
-                          {categoriesList.map((cat, i) => (
-                            <div key={i}>
-                              <div className="flex justify-between items-center text-xs font-semibold mb-1.5 text-ink/80">
-                                <span>{cat.name}</span>
-                                <span className="text-maroon">{cat.count} ({cat.percentage}%)</span>
-                              </div>
-                              <div className="w-full bg-cream-dark/40 h-2 rounded-full overflow-hidden">
-                                <motion.div 
-                                  initial={{ width: 0 }}
-                                  animate={{ width: `${cat.percentage}%` }}
-                                  transition={{ duration: 1, ease: 'easeOut' }}
-                                  className="h-full bg-maroon"
-                                />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Quick view inquiries */}
-                    <div className="bg-white border border-ink/5 p-6 rounded-sm shadow-sm lg:col-span-5 flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center gap-2 mb-6 text-maroon">
-                          <Mail size={16} />
-                          <h3 className="text-sm uppercase tracking-widest font-bold text-ink">Recent Lead Inquiries</h3>
-                        </div>
-                        
-                        {inquiries.length === 0 ? (
-                          <div className="py-12 text-center text-xs text-ink/40 font-medium uppercase tracking-wider">
-                            No inquiries received yet.
-                          </div>
-                        ) : (
-                          <div className="flex flex-col gap-3">
-                            {inquiries.slice(0, 3).map((inq) => (
-                              <div 
-                                key={inq.id} 
-                                onClick={() => setActiveTab('inquiries')}
-                                className="p-3 border border-ink/5 hover:border-maroon/20 hover:bg-cream/10 rounded-sm cursor-pointer transition-all flex items-start justify-between gap-3"
-                              >
-                                <div className="truncate">
-                                  <div className="flex items-center gap-2">
-                                    <h4 className="text-xs font-bold text-ink leading-none">{inq.name}</h4>
-                                    {inq.status === 'new' && (
-                                      <span className="w-1.5 h-1.5 bg-maroon rounded-full shrink-0" />
-                                    )}
-                                  </div>
-                                  <p className="text-[10px] text-ink/50 mt-1 truncate">{inq.message}</p>
-                                </div>
-                                <span className="text-[9px] text-ink/35 shrink-0">
-                                  {new Date(inq.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      
-                      {inquiries.length > 3 && (
-                        <button 
-                          onClick={() => setActiveTab('inquiries')}
-                          className="w-full text-center text-[10px] uppercase tracking-wider font-bold text-maroon hover:underline mt-4 cursor-pointer pt-3 border-t border-ink/5"
-                        >
-                          View All {totalInquiries} Inquiries
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  
-                  {/* Project Directory Links Row */}
-                  <div className="bg-white border border-ink/5 p-6 rounded-sm shadow-sm lg:col-span-12">
-                    <div className="flex items-center justify-between mb-5">
-                      <div className="flex items-center gap-2 text-maroon">
-                        <Globe size={16} />
-                        <h3 className="text-sm uppercase tracking-widest font-bold text-ink">Project Directory Links</h3>
-                      </div>
-                      <button onClick={() => setActiveTab('projects')} className="text-[10px] uppercase tracking-wider font-bold text-maroon hover:underline">Manage Projects</button>
-                    </div>
-                    {projects.length === 0 ? (
-                      <div className="py-6 text-center text-xs text-ink/40 font-medium uppercase tracking-wider">No active project links in datastore.</div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                        {projects.map((project) => (
-                          <a 
-                            key={project.id}
-                            href={project.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-3 border border-ink/5 hover:border-maroon/20 hover:bg-cream/10 rounded-sm flex items-center justify-between gap-3 group transition-all"
-                          >
-                            <div className="truncate">
-                              <h4 className="text-xs font-bold text-ink group-hover:text-maroon transition-colors truncate">{project.title}</h4>
-                              <p className="text-[9px] uppercase tracking-wider font-semibold text-ink/45 mt-0.5 truncate">{project.category}</p>
-                            </div>
-                            <Globe size={12} className="text-ink/30 group-hover:text-maroon transition-colors shrink-0" />
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                <AdminOverview
+                  projects={projects}
+                  brands={brands}
+                  inquiries={inquiries}
+                  registrations={registrations}
+                  clientProjects={clientProjects}
+                  categories={categoriesList}
+                  go={handleSelectTab}
+                />
               )}
 
               {/* TAB 2: PROJECTS */}
@@ -2006,7 +1754,7 @@ const AdminDashboard = () => {
                 return (
                   <div className="w-full flex flex-col gap-6 print-container">
                     {/* Sub navigation bar inside the Account Tab */}
-                    <div className="flex gap-2 border-b border-ink/5 pb-2 select-none no-print">
+                    <div className="admin-subtabs select-none no-print">
                       {[
                         { id: 'ledger', name: 'Project Ledger' },
                         { id: 'expenses', name: 'Expenses' },

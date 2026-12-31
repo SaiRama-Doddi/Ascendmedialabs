@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 import { getPool } from './db.js';
+import { safe } from './safe.js';
 
 const HOURS = 12;
 const COOKIE = 'aml_session';
@@ -50,7 +51,7 @@ export const isPrimaryWithOtp = session => !!session && session.otp === true && 
 const userView = s => ({ email: s.email, uid: s.email, metadata: { lastSignInTime: s.since } });
 
 export const authRoutes = app => {
-  app.post('/api/auth/login', limit('login', 10, 15), async (req, res) => {
+  app.post('/api/auth/login', limit('login', 10, 15), safe(async (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
     const db = await getPool();
@@ -63,7 +64,7 @@ export const authRoutes = app => {
     const session = { email, since, otp: false, exp: Date.now() + HOURS * 3600000 };
     setCookie(req, res, session);
     res.json({ user: userView(session) });
-  });
+  }));
 
   app.get('/api/auth/me', (req, res) => {
     const session = readSession(req);
@@ -72,7 +73,7 @@ export const authRoutes = app => {
 
   app.post('/api/auth/logout', (req, res) => { setCookie(req, res, null); res.json({ ok: true }); });
 
-  app.post('/api/otp/send', requireAdmin, limit('otp', 5, 15), async (req, res) => {
+  app.post('/api/otp/send', requireAdmin, limit('otp', 5, 15), safe(async (req, res) => {
     if (req.session.email !== primaryEmail()) return res.status(403).json({ error: 'Only the primary administrator can open Account.' });
     const { GMAIL_USER, GMAIL_APP_PASSWORD } = process.env;
     if (!GMAIL_USER || !GMAIL_APP_PASSWORD) return res.status(500).json({ error: 'GMAIL_USER / GMAIL_APP_PASSWORD are not set on the server.' });
@@ -80,16 +81,24 @@ export const authRoutes = app => {
     const db = await getPool();
     await db.query('UPDATE admin_users SET otp_hash = ?, otp_expires = ?, otp_tries = 0 WHERE email = ?',
       [sha(otp), Date.now() + 10 * 60000, req.session.email]);
-    await nodemailer.createTransport({ service: 'gmail', auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD } }).sendMail({
+    const mailer = nodemailer.createTransport({ service: 'gmail', auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD } });
+    const mail = {
       from: `"Ascend Media Labs Security" <${GMAIL_USER}>`,
       to: req.session.email,
       subject: 'Security OTP - Admin Access',
       text: `Your one-time code for the Account section is ${otp}. It is valid for 10 minutes. Do not share it.`,
-    });
+    };
+    try {
+      await mailer.sendMail(mail);
+    } catch (err) {
+      console.error('OTP mail failed:', err.message);
+      const reason = err.code === 'EAUTH' ? 'Gmail rejected GMAIL_APP_PASSWORD. Create a new app password.' : 'The mail could not be sent.';
+      return res.status(502).json({ error: reason });
+    }
     res.json({ success: true });
-  });
+  }));
 
-  app.post('/api/otp/verify', requireAdmin, async (req, res) => {
+  app.post('/api/otp/verify', requireAdmin, safe(async (req, res) => {
     const db = await getPool();
     const [rows] = await db.query('SELECT otp_hash, otp_expires, otp_tries FROM admin_users WHERE email = ?', [req.session.email]);
     const row = rows[0];
@@ -103,7 +112,7 @@ export const authRoutes = app => {
     await db.query('UPDATE admin_users SET otp_hash = NULL WHERE email = ?', [req.session.email]);
     setCookie(req, res, { ...req.session, otp: true });
     res.json({ success: true });
-  });
+  }));
 
   app.post('/api/otp/lock', requireAdmin, (req, res) => {
     setCookie(req, res, { ...req.session, otp: false });

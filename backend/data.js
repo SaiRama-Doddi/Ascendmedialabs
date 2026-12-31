@@ -1,6 +1,7 @@
 // Records API. Access rules are the same idea as the old Firestore rules.
 import { TABLES, getPool, newId, saveRecord, listRecords, getRecord } from './db.js';
 import { readSession, isPrimaryWithOtp, limit } from './auth.js';
+import { safe } from './safe.js';
 
 const PUBLIC_READ = ['projects', 'brands', 'google_reviews'];
 const PUBLIC_CREATE = ['inquiries', 'edutech_registrations'];
@@ -23,12 +24,12 @@ const isObject = v => v && typeof v === 'object' && !Array.isArray(v);
 const formLimit = limit('form', 20, 15);
 
 export const dataRoutes = app => {
-  app.get('/api/data/:table', guard, async (req, res) => {
+  app.get('/api/data/:table', guard, safe(async (req, res) => {
     res.set('Cache-Control', 'no-store');
     res.json({ docs: await listRecords(await getPool(), req.params.table) });
-  });
+  }));
 
-  app.post('/api/data/:table', guard, (req, res, next) => (req.session ? next() : formLimit(req, res, next)), async (req, res) => {
+  app.post('/api/data/:table', guard, (req, res, next) => (req.session ? next() : formLimit(req, res, next)), safe(async (req, res) => {
     let data = req.body;
     if (!isObject(data)) return res.status(400).json({ error: 'Invalid record' });
     if (!req.session) {
@@ -43,10 +44,10 @@ export const dataRoutes = app => {
     const id = newId();
     await saveRecord(await getPool(), req.params.table, id, data);
     res.json({ id });
-  });
+  }));
 
   // PUT replaces a record, PATCH changes only the given fields
-  const write = merge => async (req, res) => {
+  const write = merge => safe(async (req, res) => {
     const { table, id } = req.params;
     if (!isObject(req.body)) return res.status(400).json({ error: 'Invalid record' });
     const db = await getPool();
@@ -58,13 +59,13 @@ export const dataRoutes = app => {
     }
     await saveRecord(db, table, id, data);
     res.json({ ok: true });
-  };
+  });
   app.put('/api/data/:table/:id', guard, write(false));
   app.patch('/api/data/:table/:id', guard, write(true));
 
-  app.delete('/api/data/:table/:id', guard, async (req, res) => {
+  app.delete('/api/data/:table/:id', guard, safe(async (req, res) => {
     const db = await getPool();
     await db.query(`DELETE FROM \`${req.params.table}\` WHERE id = ?`, [req.params.id]);
     res.json({ ok: true });
-  });
+  }));
 };
