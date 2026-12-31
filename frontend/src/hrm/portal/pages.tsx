@@ -7,28 +7,7 @@ import { Button, Badge, Load, useLoad, useFeedback, DataTable, FormModal, Fields
 import MonthCalendar from '../MonthCalendar';
 import IdCard from '../IdCard';
 
-export type Me = { id: number; code: string; name: string; photoId: number | null; role: string; mustChange: boolean; permissions: string[] };
-
-export const PasswordForm = ({ onDone }: { onDone: () => void }) => {
-  const [v, setV] = useState<Values>({});
-  const [show, setShow] = useState(false);
-  const { run, toast } = useFeedback();
-  const type = show ? 'text' : 'password';
-  return (
-    <form className={`${card} p-6 max-w-md flex flex-col gap-3`} onSubmit={e => {
-      e.preventDefault();
-      if (v.newPassword !== v.confirm) return toast('New password and confirmation do not match.', true);
-      run(async () => { await hrm('/auth/password', 'POST', v); setV({}); onDone(); }, 'Password changed');
-    }}>
-      <Fields values={v} onChange={(n, x) => setV(o => ({ ...o, [n]: x }))} fields={[
-        { name: 'currentPassword', label: 'Current password', type, required: true, full: true }, { name: 'newPassword', label: 'New password', type, required: true, full: true, hint: 'At least 8 characters with letters and numbers' },
-        { name: 'confirm', label: 'Confirm new password', type, required: true, full: true },
-      ]} />
-      <label className="text-sm flex gap-2"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} />Show passwords</label>
-      <Button type="submit">Change password</Button>
-    </form>
-  );
-};
+export type Me = { id: number; code: string; name: string; photoId: number | null; role: string; permissions: string[] };
 
 const AttendanceCard = ({ initial, onChange }: { initial: any; onChange?: () => void }) => {
   const [t, setT] = useState(initial);

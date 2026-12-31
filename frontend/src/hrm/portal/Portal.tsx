@@ -1,7 +1,7 @@
-// /employee: login, forced password change and the self-service pages.
+// /employee: login and the self-service pages.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { LayoutDashboard, User, CreditCard, Clock, History, CalendarDays, Wallet, FileText, PartyPopper, FolderOpen, Megaphone, Bell, KeyRound, LogOut, Menu, X, Briefcase, Eye, EyeOff } from 'lucide-react';
+import { LayoutDashboard, User, CreditCard, Clock, History, CalendarDays, Wallet, FileText, PartyPopper, FolderOpen, Megaphone, Bell, LogOut, Menu, X, Briefcase, Eye, EyeOff } from 'lucide-react';
 import { hrm } from '../api';
 import { Button, FeedbackProvider, Skeleton } from '../ui';
 import NotificationBell from '../NotificationBell';
@@ -9,12 +9,11 @@ import { LOGO } from '../../constants';
 import * as P from './pages';
 import '../../admin.css';
 
-const PAGES: [string, string, any, (me: P.Me, refresh: () => void) => React.ReactNode][] = [
+const PAGES: [string, string, any, (me: P.Me) => React.ReactNode][] = [
   ['dashboard', 'Dashboard', LayoutDashboard, () => <P.Dashboard />], ['profile', 'My Profile', User, () => <P.MyProfile />], ['idcard', 'My ID Card', CreditCard, () => <P.MyIdCard />],
   ['attendance', 'My Attendance', Clock, () => <P.MyAttendance />], ['logins', 'My Login History', History, () => <P.MyLogins />], ['leaves', 'My Leaves', CalendarDays, me => <P.MyLeaves me={me} />],
   ['salary', 'My Salary', Wallet, () => <P.MySalary />], ['payslips', 'My Payslips', FileText, () => <P.MyPayslips />], ['holidays', 'Holiday Calendar', PartyPopper, () => <P.MyHolidays />],
   ['documents', 'My Documents', FolderOpen, () => <P.MyDocuments />], ['announcements', 'Announcements', Megaphone, () => <P.MyAnnouncements />], ['notifications', 'Notifications', Bell, () => <P.MyNotifications />],
-  ['password', 'Change Password', KeyRound, (_m, refresh) => <P.PasswordForm onDone={refresh} />],
 ];
 
 const Login = ({ onLogin }: { onLogin: (me: P.Me) => void }) => {
@@ -59,16 +58,6 @@ export default function Portal() {
 
   if (me === undefined) return <div className="p-6"><Skeleton /></div>;
   if (!me) return <Login onLogin={user => { setMe(user); go('/employee/dashboard'); }} />;
-  if (me.mustChange) return (
-    <FeedbackProvider>
-      <div className="admin-shell min-h-screen flex flex-col items-center justify-center gap-3 p-4">
-        <h1 className="text-xl font-bold">Set your own password</h1><p className="text-sm text-ink/55">Your temporary password must be changed before you continue.</p>
-        <P.PasswordForm onDone={refresh} />
-        <Button kind="ghost" small onClick={logout}>Log out</Button>
-      </div>
-    </FeedbackProvider>
-  );
-
   const current = PAGES.find(p => p[0] === page) || PAGES[0];
   return (
     <FeedbackProvider>
@@ -89,7 +78,7 @@ export default function Portal() {
             <h1 className="text-lg font-bold flex-1">{current[1]}</h1>
             <NotificationBell api="/me" base="/employee" />
           </header>
-          <div className="flex-1 overflow-y-auto p-3 md:p-6" key={current[0]}><div className="max-w-6xl mx-auto">{current[3](me, refresh)}</div></div>
+          <div className="flex-1 overflow-y-auto p-3 md:p-6" key={current[0]}><div className="max-w-6xl mx-auto">{current[3](me)}</div></div>
         </main>
       </div>
     </FeedbackProvider>

@@ -19,13 +19,20 @@ export const amountInWords = (value: number) => {
   return `${value < 0 ? 'Minus ' : ''}Rupees ${words(rupees) || 'Zero'}${paise ? ` and ${two(paise)} Paise` : ''} Only`;
 };
 
-export const loadImage = (src: string) => new Promise<HTMLImageElement | null>(resolve => {
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.onload = () => resolve(img);
-  img.onerror = () => resolve(null);
-  img.src = src;
-});
+const images = new Map<string, Promise<HTMLImageElement | null>>(); // so sliders can redraw without refetching
+export const loadImage = (src: string): Promise<HTMLImageElement | null> => {
+  const known = images.get(src);
+  if (known) return known;
+  const loading = new Promise<HTMLImageElement | null>(resolve => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => { images.delete(src); resolve(null); };
+    img.src = src;
+  });
+  if (!src.startsWith('data:')) images.set(src, loading);
+  return loading;
+};
 const brand = (id: number | null | undefined) => (id ? loadImage(`/api/hrm/public/brand/${id}`) : Promise.resolve(null));
 const asPng = (img: HTMLImageElement) => {
   const c = document.createElement('canvas');
@@ -70,9 +77,16 @@ export async function payslipPdf(slip: any) {
   pdf.save(`Payslip_${e.code}_${slip.month}.pdf`);
 }
 
-// CR80 card, 85.60 x 53.98 mm, drawn at about 600 DPI
-const W = 2022;
-const H = 1275;
+// CR80 card held upright, 53.98 x 85.60 mm, drawn at about 600 DPI
+const W = 1275;
+const H = 2022;
+const CORAL = '#B45F52';
+const DARK = '#3A1F1B';
+const CREAM = '#F5F2ED';
+const GOLD = '#D9A86C';
+export type Crop = { zoom: number; x: number; y: number };
+export const NO_CROP: Crop = { zoom: 1, x: 50, y: 50 };
+
 const canvas = () => {
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
@@ -80,77 +94,144 @@ const canvas = () => {
   g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, H);
   return { c, g };
 };
-const text = (g: CanvasRenderingContext2D, value: string, x: number, y: number, size: number, { bold = false, color = '#1C1412', width = 1200 } = {}) => {
-  g.fillStyle = color;
+type Style = { bold?: boolean; color?: string; width?: number; align?: CanvasTextAlign };
+const font = (g: CanvasRenderingContext2D, size: number, bold: boolean) => { g.font = `${bold ? '700' : '500'} ${size}px "Plus Jakarta Sans", Arial, sans-serif`; };
+// one line, shrunk until it fits
+const text = (g: CanvasRenderingContext2D, value: string, x: number, y: number, size: number, { bold = false, color = DARK, width = 1100, align = 'left' }: Style = {}) => {
+  g.fillStyle = color; g.textAlign = align;
   let s = size;
-  do { g.font = `${bold ? '700' : '500'} ${s}px "Plus Jakarta Sans", Arial, sans-serif`; s -= 2; } while (g.measureText(value).width > width && s > 20);
+  font(g, s, bold);
+  while (g.measureText(value).width > width && s > 24) font(g, (s -= 2), bold);
   g.fillText(value, x, y);
+  g.textAlign = 'left';
+};
+const lines = (g: CanvasRenderingContext2D, value: string, width: number, size: number, max: number) => {
+  font(g, size, false);
+  const out: string[] = [];
+  for (const word of value.split(/\s+/).filter(Boolean)) {
+    const next = out.length ? `${out[out.length - 1]} ${word}` : word;
+    if (out.length && g.measureText(next).width <= width) out[out.length - 1] = next; else out.push(word);
+  }
+  return out.slice(0, max);
 };
 const contain = (g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) => {
   const r = Math.min(w / img.naturalWidth, h / img.naturalHeight);
   g.drawImage(img, x + (w - img.naturalWidth * r) / 2, y + (h - img.naturalHeight * r) / 2, img.naturalWidth * r, img.naturalHeight * r);
 };
+const rounded = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+// a filled shape from a start point and a list of curves
+const shape = (g: CanvasRenderingContext2D, color: string, from: [number, number], curves: number[][]) => {
+  g.fillStyle = color; g.beginPath(); g.moveTo(...from);
+  for (const c of curves) {
+    if (c.length === 2) g.lineTo(c[0], c[1]);
+    else g.bezierCurveTo(c[0], c[1], c[2], c[3], c[4], c[5]);
+  }
+  g.closePath(); g.fill();
+};
+const heading = (g: CanvasRenderingContext2D, logo: HTMLImageElement | null, name: string, y: number) => {
+  font(g, 76, true);
+  const width = Math.min(g.measureText(name).width, 880);
+  const x = (W - (190 + 30 + width)) / 2;
+  if (logo) contain(g, logo, x, y, 190, 190);
+  text(g, name, x + 220, y + 122, 76, { bold: true, width: 880 });
+};
+const ICONS: Record<string, (g: CanvasRenderingContext2D) => void> = {
+  address: g => { g.beginPath(); g.arc(0, -8, 15, Math.PI * .8, Math.PI * .2); g.lineTo(0, 26); g.closePath(); g.stroke(); g.beginPath(); g.arc(0, -9, 5, 0, Math.PI * 2); g.stroke(); },
+  phone: g => { g.beginPath(); g.roundRect(-13, -24, 26, 48, 6); g.stroke(); g.beginPath(); g.moveTo(-5, 15); g.lineTo(5, 15); g.stroke(); },
+  email: g => { g.strokeRect(-23, -16, 46, 32); g.beginPath(); g.moveTo(-23, -16); g.lineTo(0, 3); g.lineTo(23, -16); g.stroke(); },
+  website: g => { g.beginPath(); g.arc(0, 0, 23, 0, Math.PI * 2); g.ellipse(0, 0, 10, 23, 0, 0, Math.PI * 2); g.moveTo(-23, 0); g.lineTo(23, 0); g.stroke(); },
+  emergency: g => { g.beginPath(); g.moveTo(0, -18); g.lineTo(0, 18); g.moveTo(-18, 0); g.lineTo(18, 0); g.stroke(); },
+};
 
-export async function drawIdCard(info: any, photoUrl: string | null) {
-  const { default: QRCode } = await import('qrcode');
+export async function drawIdCard(info: any, photoUrl: string | null, crop: Crop = info.employee.photoCrop || NO_CROP) {
+  const [{ default: QRCode }, { default: JsBarcode }] = await Promise.all([import('qrcode'), import('jsbarcode')]);
   const { employee: e, company, card } = info;
   await document.fonts?.ready;
   const [logo, photo, sign] = await Promise.all([brand(company.logoId).then(l => l || loadImage(LOGO)), photoUrl ? loadImage(photoUrl) : null, brand(company.signatureId)]);
+
+  // ---- front ----
   const front = canvas();
   let g = front.g;
-  g.fillStyle = '#B45F52'; g.fillRect(0, 0, W, 260);
-  g.fillStyle = '#FFFFFF'; g.fillRect(70, 40, 180, 180);
-  if (logo) contain(g, logo, 80, 50, 160, 160);
-  text(g, company.name, 290, 160, 92, { bold: true, color: '#FFFFFF', width: 1600 });
-  g.fillStyle = '#F5F2ED'; g.fillRect(70, 330, 480, 600);
-  if (photo) { // fill the frame and crop the extra
-    const r = Math.max(480 / photo.naturalWidth, 600 / photo.naturalHeight);
-    const sw = 480 / r, sh = 600 / r;
-    g.drawImage(photo, (photo.naturalWidth - sw) / 2, (photo.naturalHeight - sh) / 2, sw, sh, 70, 330, 480, 600);
-  } else text(g, e.name.split(' ').map((p: string) => p[0]).join('').slice(0, 2), 200, 690, 190, { bold: true, color: '#B45F52' });
-  text(g, e.name, 620, 420, 100, { bold: true, width: 1330 });
-  text(g, e.designation || '', 620, 510, 62, { color: '#B45F52', width: 900 });
-  text(g, e.department || '', 620, 590, 56, { color: '#666666', width: 900 });
-  text(g, 'Employee ID', 620, 730, 44, { color: '#888888' });
-  text(g, e.code, 620, 820, 84, { bold: true, width: 850 });
-  if (card && !card.revoked) {
-    const qr = await loadImage(await QRCode.toDataURL(`${location.origin}/verify/${card.token}`, { margin: 1, width: 480 }));
-    if (qr) g.drawImage(qr, 1500, 660, 450, 450);
-  }
-  if (sign) contain(g, sign, 620, 960, 500, 160);
-  g.fillStyle = '#1C1412'; g.fillRect(620, 1125, 500, 4);
-  text(g, 'Authorized Signature', 620, 1190, 44, { color: '#666666' });
-  g.fillStyle = '#B45F52'; g.fillRect(0, H - 50, W, 50);
+  shape(g, GOLD, [760, 0], [[900, 25, 990, 140, 1275, 190], [1275, 0]]);
+  shape(g, CORAL, [880, 0], [[980, 20, 1070, 100, 1275, 135], [1275, 0]]);
+  heading(g, logo, company.name, 165);
 
+  const fx = 362, fy = 400, fw = 550, fh = 640;
+  g.save(); rounded(g, fx, fy, fw, fh, 60); g.clip();
+  g.fillStyle = CREAM; g.fillRect(fx, fy, fw, fh);
+  if (photo) {
+    const r = Math.max(fw / photo.naturalWidth, fh / photo.naturalHeight) * crop.zoom;
+    const sw = fw / r, sh = fh / r;
+    g.drawImage(photo, (photo.naturalWidth - sw) * crop.x / 100, (photo.naturalHeight - sh) * crop.y / 100, sw, sh, fx, fy, fw, fh);
+  } else text(g, e.name.split(' ').map((p: string) => p[0]).join('').slice(0, 2), W / 2, 790, 200, { bold: true, color: CORAL, align: 'center' });
+  g.restore();
+  g.strokeStyle = CORAL; g.lineWidth = 12; rounded(g, fx, fy, fw, fh, 60); g.stroke();
+
+  text(g, e.name, W / 2, 1165, 100, { bold: true, align: 'center' });
+  text(g, e.designation || '', W / 2, 1250, 62, { color: CORAL, align: 'center' });
+  g.fillStyle = GOLD; g.fillRect(160, 1295, W - 320, 5);
+
+  const details = [['EMP ID', e.code], ['DEPARTMENT', e.department], ['BLOOD GROUP', e.bloodGroup], ['JOINING DATE', e.joiningDate && dmy(e.joiningDate)], ['VALID UNTIL', card?.validUntil && dmy(card.validUntil)]].filter(d => d[1]);
+  details.slice(0, 5).forEach(([label, value], i) => {
+    const y = 1375 + i * 70;
+    text(g, label!, 170, y, 46, { bold: true, width: 430 });
+    text(g, ':', 640, y, 46, { bold: true });
+    text(g, String(value), 690, y, 48, { width: 500 });
+  });
+
+  const bars = document.createElement('canvas');
+  JsBarcode(bars, e.code, { format: 'CODE128', displayValue: false, margin: 0, width: 6, height: 130, lineColor: '#111111' });
+  const bw = Math.min(bars.width, 900);
+  g.drawImage(bars, (W - bw) / 2, 1710, bw, 110);
+
+  shape(g, GOLD, [0, 1800], [[260, 1930, 620, 1910, 1275, 1810], [1275, H], [0, H]]);
+  shape(g, DARK, [0, 1850], [[300, 1975, 680, 1940, 1275, 1850], [1275, H], [0, H]]);
+  text(g, company.tagline || '', W / 2, 1978, 42, { bold: true, color: '#FFFFFF', align: 'center' });
+
+  // ---- back ----
   const back = canvas();
   g = back.g;
-  g.fillStyle = '#F5F2ED'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#B45F52'; g.fillRect(0, 0, W, 60);
-  let y = 200;
-  const row = (label: string, value?: string | null) => {
-    if (!value) return;
-    text(g, label, 100, y, 52, { color: '#888888', width: 500 });
-    text(g, value, 660, y, 56, { bold: true, width: 1270 });
-    y += 115;
-  };
-  row('Blood group', e.bloodGroup);
-  row('Emergency', e.emergency);
-  row('Date of joining', e.joiningDate && dmy(e.joiningDate));
-  row('Valid until', card?.validUntil && dmy(card.validUntil));
-  row('Address', company.address);
-  row('Contact', `${company.phone || ''}  ${company.email || ''}`);
-  row('Website', company.website);
-  text(g, info.note || '', 100, H - 120, 46, { color: '#666666', width: 1820 });
-  g.fillStyle = '#B45F52'; g.fillRect(0, H - 50, W, 50);
+  heading(g, logo, company.name, 110);
+  text(g, company.tagline || '', W / 2, 360, 50, { color: CORAL, align: 'center' });
+  g.fillStyle = GOLD; g.fillRect(200, 400, W - 400, 5);
+
+  let y = 500;
+  const rows: [string, string | null | undefined][] = [['address', company.address], ['phone', company.phone], ['email', company.email], ['website', company.website?.replace(/^https?:\/\//, '')], ['emergency', e.emergency && `Emergency: ${e.emergency}`]];
+  for (const [icon, value] of rows) {
+    if (!value) continue;
+    const parts = lines(g, value, 940, 46, 3);
+    g.fillStyle = CORAL; g.beginPath(); g.arc(150, y, 48, 0, Math.PI * 2); g.fill();
+    g.save(); g.translate(150, y); g.strokeStyle = '#FFFFFF'; g.lineWidth = 6; g.lineJoin = 'round'; ICONS[icon](g); g.restore();
+    parts.forEach((line, i) => text(g, line, 235, y + 16 + i * 58 - (parts.length - 1) * 14, 46, { width: 940 }));
+    y += Math.max(122, parts.length * 58 + 56);
+  }
+
+  // rising steps, for "Ascend"
+  [70, 115, 165, 225, 300].forEach((height, i) => {
+    g.fillStyle = i % 2 ? '#EBD9CF' : '#F1E6DE';
+    rounded(g, 150 + i * 205, 1420 - height, 160, height + 60, 24); g.fill();
+  });
+
+  shape(g, GOLD, [0, 1400], [[320, 1300, 800, 1520, 1275, 1380], [1275, H], [0, H]]);
+  shape(g, DARK, [0, 1435], [[320, 1335, 800, 1555, 1275, 1415], [1275, H], [0, H]]);
+  lines(g, info.note || '', 620, 40, 6).forEach((line, i) => text(g, line, 420, 1600 + i * 56, 40, { color: '#FFFFFF', align: 'center', width: 640 }));
+  if (sign) { g.fillStyle = '#FFFFFF'; rounded(g, 220, 1800, 400, 100, 16); g.fill(); contain(g, sign, 230, 1805, 380, 90); }
+  g.fillStyle = '#FFFFFF'; g.fillRect(200, 1915, 440, 3);
+  text(g, 'Authorised Signature', 420, 1970, 40, { bold: true, color: '#FFFFFF', align: 'center' });
+  if (card && !card.revoked) {
+    const qr = await loadImage(await QRCode.toDataURL(`${location.origin}/verify/${card.token}`, { margin: 1, width: 380 }));
+    g.fillStyle = '#FFFFFF'; rounded(g, 800, 1580, 400, 400, 30); g.fill();
+    if (qr) g.drawImage(qr, 815, 1595, 370, 370);
+  }
   return [front.c, back.c] as const;
 }
 
 export async function idCardsPdf(sides: (readonly [HTMLCanvasElement, HTMLCanvasElement])[], name: string, print = false) {
   const { jsPDF } = await import('jspdf');
-  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [85.6, 53.98] });
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [53.98, 85.6] });
   sides.flat().forEach((c, i) => {
-    if (i) pdf.addPage([85.6, 53.98], 'landscape');
-    pdf.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 85.6, 53.98);
+    if (i) pdf.addPage([53.98, 85.6], 'portrait');
+    pdf.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 53.98, 85.6);
   });
   if (print) { pdf.autoPrint(); window.open(pdf.output('bloburl'), '_blank'); } else pdf.save(name);
 }

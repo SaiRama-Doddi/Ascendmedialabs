@@ -52,7 +52,7 @@ export const staff = safe(async (req, res, next) => {
   const emp = await employeeFromRequest(req);
   if (!emp) return res.status(401).json({ error: 'Please log in again.' });
   const permissions = permissionsFor(emp);
-  if (!permissions.length || emp.must_change) return res.status(403).json({ error: 'You do not have access to HRM management.' });
+  if (!permissions.length) return res.status(403).json({ error: 'You do not have access to HRM management.' });
   let scope = null; // null = everyone
   if (emp.role === 'department_manager') {
     const team = await q(`SELECT id FROM hrm_employees WHERE manager_id = ? OR department_id IN (SELECT id FROM hrm_departments WHERE head_id = ?)`, [emp.id, emp.id]);
@@ -79,7 +79,6 @@ export const scopeSql = (actor, column) => (actor.scope ? ` AND ${column} IN (${
 export const self = safe(async (req, res, next) => {
   const emp = await employeeFromRequest(req);
   if (!emp) return res.status(401).json({ error: 'Please log in again.' });
-  if (emp.must_change && !['/password', '/me'].includes(req.path)) return res.status(403).json({ error: 'Change your temporary password first.' });
   req.emp = emp;
   req.actor = { name: `${emp.code} ${emp.full_name}`, employeeId: emp.id, role: emp.role, permissions: permissionsFor(emp) };
   next();

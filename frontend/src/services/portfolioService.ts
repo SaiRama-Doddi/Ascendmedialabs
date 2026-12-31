@@ -17,6 +17,7 @@ export interface ClientProjectFinancial {
   id?: string;
   date: string;
   clientName: string;
+  projectName?: string;
   clientNumber: string;
   clientEmail?: string;
   businessCategory: string;
@@ -315,6 +316,7 @@ export const portfolioService = {
           id: doc.id,
           date: data.date || '',
           clientName: data.clientName || '',
+          projectName: data.projectName || '',
           clientNumber: data.clientNumber || '',
           businessCategory: data.businessCategory || '',
           requirement: data.requirement || '',

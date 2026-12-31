@@ -77,7 +77,7 @@ const AdminOverview = ({ projects, brands, inquiries, registrations, clientProje
                 <div key={p.id} className="bg-white rounded-xl border border-amber-200 p-3 flex justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[13px] font-bold truncate">{p.domainName || 'No domain name'}</p>
-                    <p className="text-xs text-ink/55 truncate">{p.clientName}</p>
+                    <p className="text-xs text-ink/55 truncate">{p.clientName}{p.projectName ? ` · ${p.projectName}` : ''}</p>
                     <p className="text-xs font-semibold mt-1">₹{Number(p.serverAmount || 0).toLocaleString('en-IN')}</p>
                   </div>
                   <div className="text-right shrink-0">

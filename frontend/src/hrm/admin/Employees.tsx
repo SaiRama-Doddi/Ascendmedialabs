@@ -147,6 +147,7 @@ const EmployeeDetail = ({ id }: { id: number }) => {
               <div className="flex gap-1.5 mt-1.5"><Badge>{emp.status}</Badge>{!emp.login_enabled && <Badge>Login disabled</Badge>}{!!emp.archived && <Badge>Archived</Badge>}</div>
             </div>
             <div className="flex flex-wrap gap-2">
+              {can('idcards.view') && <Button small onClick={() => setTab('ID card')}>View ID card</Button>}
               {can('employees.edit') && <>
                 <Button small kind="ghost" onClick={() => setEdit('password')}>Reset password</Button>
                 <Button small kind="ghost" onClick={() => run(() => save({ status: emp.status === 'Inactive' ? 'Active' : 'Inactive', loginEnabled: emp.status === 'Inactive' }), 'Updated')}>{emp.status === 'Inactive' ? 'Activate' : 'Deactivate'}</Button>
@@ -181,7 +182,7 @@ const EmployeeDetail = ({ id }: { id: number }) => {
           {edit === 'employment' && <FormModal wide title="Employment details" fields={[{ name: 'username', label: 'Username', required: true }, ...employment, { name: 'loginEnabled', label: 'Login access enabled', type: 'checkbox' }]} initial={formValues} onClose={() => setEdit('')} submit={v => save(v)} />}
           {edit === 'bank' && <FormModal title="Bank details" fields={bankFields} initial={{ ...emp.bank, confirmAccountNumber: emp.bank.accountNumber }} onClose={() => setEdit('')} submit={v => save({ bank: v })} />}
           {edit === 'config' && <FormModal title="Leave and weekly off" fields={configFields(lookups.leaveTypes)} initial={{ ...Object.fromEntries(Object.entries(emp.config.leave || {}).map(([k, v]) => [`leave_${k}`, v])), weeklyOffs: emp.config.weeklyOffs?.split(',').map(Number) || [] }} onClose={() => setEdit('')} submit={v => save({ config: configBody(v) })} />}
-          {edit === 'password' && <FormModal title="Reset password" label="Reset" fields={[{ name: 'password', label: 'New temporary password', required: true, full: true, hint: 'The employee must change it at next login. All sessions end now.' }]} onClose={() => setEdit('')} submit={v => hrm(`/admin/employees/${id}/reset-password`, 'POST', v)} />}
+          {edit === 'password' && <FormModal title="Reset password" label="Reset" fields={[{ name: 'password', label: 'New password', type: 'password', required: true, full: true, hint: 'Give this to the employee. All their sessions end now.' }]} onClose={() => setEdit('')} submit={v => hrm(`/admin/employees/${id}/reset-password`, 'POST', v)} />}
           {edit === 'salary' && <FormModal wide title="New salary / increment" fields={[...salaryFields({}), { name: 'reason', label: 'Reason', full: true }]} initial={{ effectiveFrom: today(), paymentMethod: 'Bank Transfer' }} onClose={() => setEdit('')} submit={v => hrm(`/admin/payroll/salary/${id}`, 'POST', salaryBody(v))} />}
         </div>
       );

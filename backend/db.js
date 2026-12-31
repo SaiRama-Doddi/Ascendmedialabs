@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 
 // Columns are readable copies of the fields. The full record is kept in `data`, so nothing is lost.
 export const TABLES = {
-  client_financials: ['date', 'clientName', 'clientNumber', 'clientEmail', 'businessCategory', 'requirement',
+  client_financials: ['date', 'clientName', 'projectName', 'clientNumber', 'clientEmail', 'businessCategory', 'requirement',
     'agreedAmount', 'advanceReceived', 'advanceReceivedDate', 'balancePaymentReceived', 'balanceToBeReceived',
     'paymentMode', 'projectClosed', 'expectedClosureDate', 'domainName', 'domainAmount', 'serverAmount',
     'renewalDate', 'clientSatisfied', 'reviewPosted', 'upsellingPossibility', 'nextFollowUpDate', 'installments', 'createdAt'],
@@ -62,6 +62,8 @@ const setup = async () => {
     await pool.query(`ALTER TABLE admin_users ADD COLUMN ${column}`)
       .catch(err => { if (err.code !== 'ER_DUP_FIELDNAME') throw err; });
   }
+  await pool.query('ALTER TABLE client_financials ADD COLUMN `projectName` MEDIUMTEXT NULL')
+    .catch(err => { if (err.code !== 'ER_DUP_FIELDNAME') throw err; });
   await syncAdmin(pool);
 };
 

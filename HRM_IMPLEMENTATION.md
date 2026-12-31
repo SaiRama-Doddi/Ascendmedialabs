@@ -19,7 +19,7 @@ API is under `/api/hrm` (`backend/hrm/`). Screens are in `frontend/src/hrm/`.
 - [x] Dashboard figures, charts, quick actions
 - [x] 8-step employee creation; unique, never-reused `AMLEMP001` IDs
 - [x] Employee list (filters, sorting, pages, grid/list, export) and detail tabs
-- [x] Employee login, forced password change, login history, session revoke
+- [x] Employee login, login history, session revoke. The ID and password set by the admin are final; employees cannot change them (admin can reset)
 - [x] Attendance: check-in/out, breaks, overnight shifts, corrections, manual marking with audit
 - [x] Tracking start date: earlier unrecorded days are not counted as absent
 - [x] Leave: types, balances, apply, partial approval, cancellation restores balance
@@ -48,8 +48,8 @@ API is under `/api/hrm` (`backend/hrm/`). Screens are in `frontend/src/hrm/`.
 
 ## Testing
 
-- Backend end-to-end: 65/65 checks passed on a temporary MySQL with made-up employees.
-- Browser (Chrome): employee creation form, all HRM tabs and employee detail tabs, payslip, report exports, ID card PDF/PNG, employee login, password change, check-in, and phone-width layout of the portal.
+- Backend end-to-end: 69/69 checks passed on a temporary MySQL with made-up employees.
+- Browser (Chrome): employee creation form, all HRM tabs and employee detail tabs, payslip, report exports, ID card PDF/PNG, employee login, check-in, and phone-width layout of the portal.
 - Other buttons (for example leave approval and holiday entry) were tested through the API, not clicked in the browser.
 - `npm run lint` and `npm run build` pass.
 - Not tested against the Hostinger database.

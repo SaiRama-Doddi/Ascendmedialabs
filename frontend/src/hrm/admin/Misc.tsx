@@ -96,7 +96,7 @@ export const IdCards = () => {
         <Pick label="Choose an employee…" value={employee} onChange={setEmployee} options={employeeOptions} />
         <Button small kind="ghost" disabled={busy || !lookups.employees.length} onClick={bulk}>{busy ? 'Preparing…' : 'Bulk download all (PDF)'}</Button>
       </div>
-      <p className="text-xs text-ink/50">CR80 size (85.60 × 53.98 mm). Upload the logo and signature in Settings, and choose which personal fields appear.</p>
+      <p className="text-xs text-ink/50">Standard ID card size (54 × 86 mm). Upload the logo and signature in Settings, and choose which personal fields appear.</p>
       {employee ? <IdCard key={employee} employeeId={Number(employee)} /> : <div className={card}><Empty text="Choose an employee to preview the card." /></div>}
     </div>
   );
@@ -176,7 +176,7 @@ export const Reports = () => {
 };
 
 const SETTINGS: Record<string, { title: string; fields: Field[] }> = {
-  company: { title: 'Company', fields: [{ name: 'name', label: 'Company name' }, { name: 'phone', label: 'Contact number' }, { name: 'email', label: 'Official email' }, { name: 'website', label: 'Website' }, { name: 'address', label: 'Address', type: 'textarea' },
+  company: { title: 'Company', fields: [{ name: 'name', label: 'Company name' }, { name: 'tagline', label: 'Tagline (printed on ID cards)' }, { name: 'phone', label: 'Contact number' }, { name: 'email', label: 'Official email' }, { name: 'website', label: 'Website' }, { name: 'address', label: 'Address', type: 'textarea' },
     { name: 'idPrefix', label: 'Employee ID prefix', hint: 'Only for new employees' }, { name: 'timezone', label: 'Timezone', disabled: true }, { name: 'currency', label: 'Currency', disabled: true }, { name: 'dateFormat', label: 'Date format', disabled: true }, { name: 'maxUploadMb', label: 'Max upload size (MB, up to 15)', type: 'number' }] },
   attendance: { title: 'Attendance', fields: [{ name: 'defaultShiftId', label: 'Default shift', type: 'select' }, { name: 'trackFrom', label: 'Attendance tracking starts on', type: 'date', hint: 'Earlier days with no record are not counted as absent or deducted' }, { name: 'paidBreakMinutes', label: 'Paid break minutes per day', type: 'number' }, { name: 'sessionHours', label: 'Login session length (hours)', type: 'number' }, { name: 'correctionDays', label: 'Corrections allowed for last N days', type: 'number' }, { name: 'autoCheckIn', label: 'Check in automatically at first login of the day', type: 'checkbox', full: true }] },
   leave: { title: 'Leave', fields: [{ name: 'cycle', label: 'Leave year', type: 'select', options: [['calendar', 'January to December'], ['financial', 'April to March']] }] },

@@ -10,7 +10,7 @@ const CHUNK = 30000; // Excel allows 32767 characters in one cell
 const SHEETS: Record<string, { name: string; fields: string[] }> = {
   client_financials: {
     name: 'Client Ledger',
-    fields: ['date', 'clientName', 'clientNumber', 'clientEmail', 'businessCategory', 'requirement', 'agreedAmount',
+    fields: ['date', 'clientName', 'projectName', 'clientNumber', 'clientEmail', 'businessCategory', 'requirement', 'agreedAmount',
       'advanceReceived', 'advanceReceivedDate', 'balancePaymentReceived', 'balanceToBeReceived', 'paymentMode',
       'projectClosed', 'expectedClosureDate', 'domainName', 'domainAmount', 'serverAmount', 'renewalDate',
       'clientSatisfied', 'reviewPosted', 'upsellingPossibility', 'nextFollowUpDate', 'installments', 'createdAt'],

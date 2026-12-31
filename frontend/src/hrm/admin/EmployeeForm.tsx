@@ -1,6 +1,6 @@
 // Multi-step form for a new employee, also used (one step at a time) for editing.
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, Eye, EyeOff } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { hrm, upload, today } from '../api';
 import { Button, Fields, Field, Values, useFeedback, card } from '../ui';
 import { useStaff } from './context';
@@ -49,7 +49,7 @@ export const useEmploymentFields = (v: Values, selfId?: number): Field[] => {
     { name: 'email', label: 'Official email', type: 'email', required: true },
     { name: 'departmentId', label: 'Department', type: 'select', options: departmentOptions },
     { name: 'designationId', label: 'Designation', type: 'select', options: lookups.designations.filter(d => d.active && (!d.department_id || !v.departmentId || String(d.department_id) === String(v.departmentId))).map(d => [d.id, d.name]) },
-    { name: 'managerId', label: 'Reporting manager', type: 'select', options: employeeOptions.filter(([id]) => id !== selfId) },
+    { name: 'managerId', label: 'Reporting manager', type: 'select', hint: employeeOptions.some(([id]) => id !== selfId) ? undefined : 'Leave empty for now: there are no other employees yet', options: employeeOptions.filter(([id]) => id !== selfId) },
     { name: 'joiningDate', label: 'Date of joining', type: 'date', required: true },
     { name: 'employmentType', label: 'Employment type', type: 'select', options: options.employmentTypes },
     { name: 'workMode', label: 'Work mode', type: 'select', options: options.workModes },
@@ -84,7 +84,7 @@ const EmployeeForm = ({ onDone }: { onDone: (id?: number) => void }) => {
   const { can, lookups, options, reloadLookups } = useStaff();
   const { run, toast } = useFeedback();
   const [step, setStep] = useState(0);
-  const [v, setValues] = useState<Values>({ country: 'India', employmentType: 'Full Time', workMode: 'Work From Office', status: 'Active', joiningDate: today(), effectiveFrom: today(), forceChange: true, loginEnabled: true, paymentMethod: 'Bank Transfer' });
+  const [v, setValues] = useState<Values>({ country: 'India', employmentType: 'Full Time', workMode: 'Work From Office', status: 'Active', joiningDate: today(), effectiveFrom: today(), loginEnabled: true, paymentMethod: 'Bank Transfer' });
   const [files, setFiles] = useState<{ kind: string; file: File }[]>([]);
   const [kind, setKind] = useState('Identity Proof');
   const [code, setCode] = useState({ value: '', ok: true, message: '' });
@@ -102,8 +102,8 @@ const EmployeeForm = ({ onDone }: { onDone: (id?: number) => void }) => {
 
   const stepFields: Field[][] = [
     personalFields(v), employment,
-    [{ name: 'username', label: 'Username / User ID', required: true }, { name: 'password', label: 'Temporary password', type: show ? 'text' : 'password', required: true, hint: 'At least 8 characters with letters and numbers' },
-      { name: 'confirmPassword', label: 'Confirm password', type: show ? 'text' : 'password', required: true }, { name: 'forceChange', label: 'Must change password at first login', type: 'checkbox' }, { name: 'loginEnabled', label: 'Login access enabled', type: 'checkbox' }],
+    [{ name: 'username', label: 'Username / User ID', required: true }, { name: 'password', label: 'Password', type: 'password', reveal: show, required: true, hint: 'At least 8 characters with letters and numbers' },
+      { name: 'confirmPassword', label: 'Confirm password', type: 'password', reveal: show, required: true }, { name: 'loginEnabled', label: 'Login access enabled', type: 'checkbox' }],
     can('payroll.manage') ? salaryFields(v).map(f => (f.name === 'gross' || f.name === 'effectiveFrom' ? { ...f, required: false } : f)) : [],
     bankFields, configFields(lookups.leaveTypes), [], [],
   ];
@@ -148,8 +148,7 @@ const EmployeeForm = ({ onDone }: { onDone: (id?: number) => void }) => {
         {step === 2 && (
           <div className="flex flex-wrap gap-2">
             <Button small kind="ghost" onClick={() => { const p = newPassword(); setValues(o => ({ ...o, password: p, confirmPassword: p })); setShow(true); }}><RefreshCw size={13} />Generate secure password</Button>
-            <Button small kind="ghost" onClick={() => setShow(!show)}>{show ? <EyeOff size={13} /> : <Eye size={13} />}{show ? 'Hide' : 'Show'}</Button>
-            <p className="text-xs text-ink/50 w-full">Login with Employee ID <b>{code.value}</b>, username or official email at <b>/employee</b>. Note the password now; it cannot be shown later.</p>
+            <p className="text-xs text-ink/50 w-full">Login with Employee ID <b>{code.value}</b>, username or official email at <b>/employee</b>. This password is final for the employee; only an admin can reset it. Note it now, it cannot be shown later.</p>
           </div>
         )}
         {step === 3 && !can('payroll.manage') && <p className="text-sm text-ink/60">Salary is configured by the Payroll Manager.</p>}

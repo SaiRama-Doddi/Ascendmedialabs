@@ -176,7 +176,7 @@ router.post('/', allow('employees.create'), route(async req => {
     const code = await reserveCode(conn, body.code);
     await checkUnique(data, 0, conn);
     const newId = await insert('hrm_employees', { ...data, code, password_hash: hashPassword(body.password),
-      must_change: body.forceChange === false ? 0 : 1, created_at: now, updated_at: now, created_by: req.actor.name }, conn);
+      must_change: 0, created_at: now, updated_at: now, created_by: req.actor.name }, conn);
     if (data.shift_id) await insert('hrm_shift_assignments', { employee_id: newId, shift_id: data.shift_id, from_date: data.joining_date }, conn);
     if (body.salary && can(req.actor, 'payroll.manage') && Number(body.salary.gross) > 0) {
       const { saveSalary } = await import('./payroll.js');
@@ -248,7 +248,7 @@ router.post('/:id/reset-password', allow('employees.edit'), route(async req => {
   if (emp.role !== 'employee' && !can(req.actor, 'permissions.manage')) fail('Only the Super Admin can reset a privileged account.', 403);
   const password = String(req.body?.password || '');
   if (passwordProblem(password)) fail(passwordProblem(password));
-  await update('hrm_employees', { password_hash: hashPassword(password), must_change: 1 }, n);
+  await update('hrm_employees', { password_hash: hashPassword(password), must_change: 0 }, n);
   await endSessions(n, 'Admin Revoked', 'Password reset');
   await audit(req, 'password.reset', 'employee', n);
   return { ok: true };

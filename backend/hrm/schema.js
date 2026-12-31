@@ -75,6 +75,7 @@ const MIGRATIONS = [
       before_data LONGTEXT NULL, after_data LONGTEXT NULL, reason VARCHAR(500) NULL, INDEX (entity, entity_id), INDEX (at)`),
     table('hrm_jobs', `${ID}, name VARCHAR(60) NOT NULL, period VARCHAR(20) NOT NULL, status VARCHAR(20) NOT NULL, message VARCHAR(500) NULL, at BIGINT NOT NULL, UNIQUE (name, period)`),
   ]],
+  ['002_designations', []],
 ];
 
 const DEPARTMENTS = ['Management', 'Human Resources', 'Web Development', 'App Development', 'UI/UX Design', 'Graphic Design',
@@ -93,6 +94,33 @@ const seed = async db => {
   await db.query('INSERT IGNORE INTO hrm_settings (k, v) VALUES (?, ?)', ['attendance', JSON.stringify({ trackFrom: istDate() })]);
 };
 
+// Starting job titles. Leadership ones have no department, so they show under every department.
+const LEADERSHIP = ['Founder', 'Co-Founder', 'Chief Executive Officer (CEO)', 'Managing Director (MD)', 'Director', 'Chief Operating Officer (COO)',
+  'Chief Technology Officer (CTO)', 'Chief Marketing Officer (CMO)', 'Chief Financial Officer (CFO)', 'General Manager', 'Manager', 'Team Lead', 'Intern'];
+const TITLES = {
+  'Human Resources': ['HR Manager', 'HR Executive', 'Recruiter'],
+  'Web Development': ['Full Stack Developer', 'Frontend Developer', 'Backend Developer'],
+  'App Development': ['Mobile App Developer'],
+  'UI/UX Design': ['UI/UX Designer'],
+  'Graphic Design': ['Graphic Designer'],
+  'Digital Marketing': ['Digital Marketing Manager', 'Digital Marketing Executive'],
+  'SEO': ['SEO Specialist'],
+  'Social Media Management': ['Social Media Manager', 'Content Writer'],
+  'Video Editing': ['Video Editor'],
+  'Sales': ['Sales Manager', 'Sales Executive'],
+  'Business Development': ['Business Development Manager', 'Business Development Executive'],
+  'Education and Training': ['Trainer'],
+  'Accounts': ['Accountant'],
+  'Customer Support': ['Customer Support Executive'],
+};
+
+const seedDesignations = async db => {
+  for (const name of LEADERSHIP) await db.query('INSERT IGNORE INTO hrm_designations (name) VALUES (?)', [name]);
+  for (const [department, names] of Object.entries(TITLES)) {
+    for (const name of names) await db.query('INSERT IGNORE INTO hrm_designations (name, department_id) VALUES (?, (SELECT id FROM hrm_departments WHERE name = ?))', [name, department]);
+  }
+};
+
 let ready;
 const migrate = async () => {
   const db = await getPool();
@@ -102,6 +130,7 @@ const migrate = async () => {
     if (done.some(row => row.id === id)) continue;
     for (const sql of statements) await db.query(sql);
     if (id === '001_core') await seed(db);
+    if (id === '002_designations') await seedDesignations(db);
     await db.query('INSERT INTO hrm_migrations VALUES (?, ?)', [id, Date.now()]);
   }
 };

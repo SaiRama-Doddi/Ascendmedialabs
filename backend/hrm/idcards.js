@@ -22,6 +22,7 @@ export const cardData = async (employeeId, { issue = true } = {}) => {
   return { company, card: card && { token: card.token, issuedAt: card.issued_at, revoked: !!card.revoked_at, validUntil: card.valid_until },
     note: idcard.returnNote,
     employee: { id: e.id, code: e.code, name: e.full_name, department: e.department, designation: e.designation, photoId: e.photo_id,
+      photoCrop: profile.photoCrop?.photoId === e.photo_id ? profile.photoCrop : null, // a new photo starts centred
       bloodGroup: idcard.showBloodGroup ? profile.bloodGroup : null,
       emergency: idcard.showEmergency ? [profile.emergencyName, profile.emergencyNumber].filter(Boolean).join(' · ') : null,
       joiningDate: idcard.showJoiningDate ? e.joining_date : null } };
@@ -37,6 +38,18 @@ adminRouter.post('/:employeeId', allow('idcards.create'), route(async req => {
   if (req.body?.revoke !== true) await insert('hrm_idcards', { employee_id: id, token: crypto.randomBytes(16).toString('hex'), issued_at: Date.now(), valid_until: validUntil });
   await audit(req, req.body?.revoke ? 'idcard.revoke' : 'idcard.generate', 'employee', id);
   return cardData(id, { issue: false });
+}));
+
+adminRouter.post('/:employeeId/photo-crop', allow('idcards.create'), route(async req => {
+  inScope(req.actor, req.params.employeeId);
+  const id = Number(req.params.employeeId);
+  const e = (await one('SELECT photo_id, profile FROM hrm_employees WHERE id = ?', [id])) || fail('Employee not found.', 404);
+  if (!e.photo_id) fail('Upload a photo first.');
+  const within = (value, min, max) => (Number.isFinite(Number(value)) && Number(value) >= min && Number(value) <= max ? Number(value) : fail('Invalid photo position.'));
+  const photoCrop = { photoId: e.photo_id, zoom: within(req.body?.zoom, 1, 4), x: within(req.body?.x, 0, 100), y: within(req.body?.y, 0, 100) };
+  await q('UPDATE hrm_employees SET profile = ? WHERE id = ?', [JSON.stringify({ ...json(e.profile, {}), photoCrop }), id]);
+  await audit(req, 'idcard.photo', 'employee', id);
+  return { ok: true };
 }));
 
 export const publicRouter = express.Router();

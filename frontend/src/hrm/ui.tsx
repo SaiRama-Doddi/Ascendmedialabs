@@ -1,6 +1,6 @@
 // Building blocks shared by every HRM screen.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { X, Search, Download, FileSpreadsheet, FileText, Printer, ArrowUpDown, Inbox, AlertCircle, CheckCircle } from 'lucide-react';
+import { Eye, EyeOff, X, Search, Download, FileSpreadsheet, FileText, Printer, ArrowUpDown, Inbox, AlertCircle, CheckCircle } from 'lucide-react';
 import { toExcel, toCsv, toPdf } from './exports';
 
 export const card = 'bg-white rounded-2xl border border-ink/8 shadow-[0_1px_3px_rgba(28,20,18,0.06)]';
@@ -110,9 +110,21 @@ export const Modal = ({ title, onClose, children, wide, z = 'z-50' }: { title: s
 // Forms are described as a list of fields
 export type Field = {
   name: string; label: string; type?: 'text' | 'email' | 'password' | 'number' | 'date' | 'time' | 'month' | 'select' | 'textarea' | 'checkbox' | 'multi' | 'heading';
-  options?: (string | [string | number, string])[]; required?: boolean; full?: boolean; hint?: string; disabled?: boolean; placeholder?: string;
+  options?: (string | [string | number, string])[]; required?: boolean; full?: boolean; hint?: string; disabled?: boolean; placeholder?: string; reveal?: boolean;
 };
 export type Values = Record<string, any>;
+
+const PasswordInput = (props: React.InputHTMLAttributes<HTMLInputElement> & { reveal?: boolean }) => {
+  const { reveal, ...input } = props;
+  const [show, setShow] = useState(false);
+  useEffect(() => { if (reveal) setShow(true); }, [reveal, input.value]);
+  return (
+    <span className="relative block">
+      <input {...input} type={show ? 'text' : 'password'} autoComplete="new-password" className="w-full px-3 py-2 pr-10 text-sm" />
+      <button type="button" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink/45 hover:text-maroon cursor-pointer">{show ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+    </span>
+  );
+};
 
 export const Fields = ({ fields, values, onChange }: { fields: Field[]; values: Values; onChange: (name: string, value: any) => void }) => (
   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -144,9 +156,10 @@ export const Fields = ({ fields, values, onChange }: { fields: Field[]; values: 
             </span>
           ) : f.type === 'textarea' ? (
             <textarea {...common} rows={3} value={value} onChange={e => onChange(f.name, e.target.value)} />
+          ) : f.type === 'password' ? (
+            <PasswordInput {...common} reveal={f.reveal} value={value} onChange={e => onChange(f.name, e.target.value)} />
           ) : (
-            <input {...common} type={f.type || 'text'} step={f.type === 'number' ? 'any' : undefined} value={value} onChange={e => onChange(f.name, e.target.value)}
-              autoComplete={f.type === 'password' ? 'new-password' : undefined} />
+            <input {...common} type={f.type || 'text'} step={f.type === 'number' ? 'any' : undefined} value={value} onChange={e => onChange(f.name, e.target.value)} autoComplete="off" />
           )}
           {f.hint && <span className="text-[11px] text-ink/45">{f.hint}</span>}
         </label>

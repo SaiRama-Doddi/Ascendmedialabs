@@ -128,6 +128,7 @@ const AdminDashboard = () => {
   // Excel form states
   const [ledgerDate, setLedgerDate] = useState(new Date().toISOString().split('T')[0]);
   const [ledgerClientName, setLedgerClientName] = useState('');
+  const [ledgerProjectName, setLedgerProjectName] = useState('');
   const [ledgerServerAmount, setLedgerServerAmount] = useState('');
   const [ledgerRenewalDate, setLedgerRenewalDate] = useState('');
   const [ledgerInstallments, setLedgerInstallments] = useState<{ amount: string; date: string }[]>([]);
@@ -430,6 +431,7 @@ const AdminDashboard = () => {
       const newProj = await portfolioService.addClientProject({
         date: ledgerDate,
         clientName: ledgerClientName,
+        projectName: ledgerProjectName.trim(),
         clientNumber: ledgerClientNumber,
         businessCategory: ledgerBusinessCategory,
         requirement: ledgerRequirement,
@@ -485,6 +487,7 @@ const AdminDashboard = () => {
       const updateData: Partial<ClientProjectFinancial> = {
         date: ledgerDate,
         clientName: ledgerClientName,
+        projectName: ledgerProjectName.trim(),
         clientNumber: ledgerClientNumber,
         businessCategory: ledgerBusinessCategory,
         requirement: ledgerRequirement,
@@ -549,6 +552,7 @@ const AdminDashboard = () => {
   const resetLedgerForm = () => {
     setLedgerDate(new Date().toISOString().split('T')[0]);
     setLedgerClientName('');
+    setLedgerProjectName('');
     setLedgerServerAmount('');
     setLedgerRenewalDate('');
     setLedgerInstallments([]);
@@ -573,6 +577,7 @@ const AdminDashboard = () => {
   const populateLedgerForm = (proj: ClientProjectFinancial) => {
     setLedgerDate(proj.date || '');
     setLedgerClientName(proj.clientName || '');
+    setLedgerProjectName(proj.projectName || '');
     setLedgerServerAmount(String(proj.serverAmount || ''));
     setLedgerRenewalDate(proj.renewalDate || '');
     if ((!proj.installments || proj.installments.length === 0) && proj.balancePaymentReceived && proj.balancePaymentReceived > 0) {
@@ -647,6 +652,7 @@ const AdminDashboard = () => {
   const projectHeaders = {
     date: 'Date Logged',
     clientName: 'Client Name',
+    projectName: 'Project Name',
     clientNumber: 'Client Number',
     businessCategory: 'Business Category',
     requirement: 'Project Requirement',
@@ -1721,6 +1727,7 @@ const AdminDashboard = () => {
                   const s = searchTerm.toLowerCase();
                   return (
                     p.clientName.toLowerCase().includes(s) ||
+                    (p.projectName || '').toLowerCase().includes(s) ||
                     p.clientNumber.toLowerCase().includes(s) ||
                     p.requirement.toLowerCase().includes(s) ||
                     (p.businessCategory || '').toLowerCase().includes(s) ||
@@ -2049,6 +2056,7 @@ const AdminDashboard = () => {
                                       <td className="p-3 text-xs text-ink/70 font-mono">{p.date || 'N/A'}</td>
                                       <td className="p-3">
                                         <p className="text-xs font-bold text-ink/80 truncate" title={p.clientName}>{p.clientName}</p>
+                                        {p.projectName && <p className="text-[11px] font-semibold text-maroon truncate" title={p.projectName}>{p.projectName}</p>}
                                         <p className="text-[10px] text-ink/50 mt-0.5 truncate" title={`Contact: ${p.clientNumber}`}>
                                           Contact: {p.clientNumber || 'N/A'}
                                         </p>
@@ -2651,7 +2659,7 @@ const AdminDashboard = () => {
                                     const proj = clientProjects.find(p => p.id === val);
                                     if (proj) {
                                       setInvoiceClientName(proj.clientName || '');
-                                      const projTitle = proj.requirement || proj.businessCategory || 'Website Development';
+                                      const projTitle = proj.projectName || proj.requirement || proj.businessCategory || 'Website Development';
                                       setInvoiceProjectName(projTitle);
                                       setInvoiceTotalAmount(String(proj.agreedAmount || 0));
                                       setInvoiceClientPhone(proj.clientNumber || '');
@@ -2670,7 +2678,7 @@ const AdminDashboard = () => {
                                   <option value="">-- Choose Project Ledger --</option>
                                   {clientProjects.map((p) => (
                                     <option key={p.id} value={p.id}>
-                                      {p.clientName} ({p.requirement || 'Project'}) - ₹{p.agreedAmount.toLocaleString('en-IN')}
+                                      {p.clientName} ({p.projectName || p.requirement || 'Project'}) - ₹{p.agreedAmount.toLocaleString('en-IN')}
                                     </option>
                                   ))}
                                 </select>
@@ -4054,6 +4062,7 @@ const AdminDashboard = () => {
                           <td className="p-3 text-ink/70 font-mono text-[11px]">{p.date || 'N/A'}</td>
                           <td className="p-3">
                             <p className="font-bold text-ink/90 text-xs">{p.clientName}</p>
+                            {p.projectName && <p className="text-[10px] font-semibold text-maroon">{p.projectName}</p>}
                             <p className="text-[10px] text-ink/50">{p.clientNumber || 'No phone'}</p>
                           </td>
                           <td className="p-3">
@@ -4203,6 +4212,7 @@ const AdminDashboard = () => {
                             <td className="p-3 text-ink/70 font-mono text-[11px]">{p.date || 'N/A'}</td>
                             <td className="p-3">
                               <p className="font-bold text-ink/90 text-xs">{p.clientName}</p>
+                              {p.projectName && <p className="text-[10px] font-semibold text-maroon">{p.projectName}</p>}
                               <p className="text-[10px] text-ink/50">{p.clientNumber || 'No phone'}</p>
                             </td>
                             <td className="p-3">
@@ -4318,6 +4328,10 @@ const AdminDashboard = () => {
                     <div>
                       <span className="text-[9px] uppercase tracking-widest font-bold text-ink/40 block">Client Name</span>
                       <span className="text-xs text-ink/80 font-bold">{viewingLedger.clientName || 'N/A'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[9px] uppercase tracking-widest font-bold text-ink/40 block">Project Name</span>
+                      <span className="text-xs text-ink/80 font-bold">{viewingLedger.projectName || 'N/A'}</span>
                     </div>
                     <div>
                       <span className="text-[9px] uppercase tracking-widest font-bold text-ink/40 block">Client Number</span>
@@ -4544,6 +4558,18 @@ const AdminDashboard = () => {
                         placeholder="E.g., Inizio Interiors Group"
                         className="bg-cream/25 border border-ink/10 rounded-sm py-1.5 px-2.5 text-xs text-ink/80 focus:outline-none focus:border-maroon"
                         required
+                        disabled={actionLoading}
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[9px] uppercase tracking-widest font-bold text-ink/60">Project Name</label>
+                      <input
+                        type="text"
+                        value={ledgerProjectName}
+                        onChange={(e) => setLedgerProjectName(e.target.value)}
+                        placeholder="E.g., Company Website Redesign"
+                        className="bg-cream/25 border border-ink/10 rounded-sm py-1.5 px-2.5 text-xs text-ink/80 focus:outline-none focus:border-maroon"
                         disabled={actionLoading}
                       />
                     </div>
@@ -4927,6 +4953,18 @@ const AdminDashboard = () => {
                         placeholder="E.g., Inizio Interiors Group"
                         className="bg-cream/25 border border-ink/10 rounded-sm py-1.5 px-2.5 text-xs text-ink/80 focus:outline-none focus:border-maroon"
                         required
+                        disabled={actionLoading}
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[9px] uppercase tracking-widest font-bold text-ink/60">Project Name</label>
+                      <input
+                        type="text"
+                        value={ledgerProjectName}
+                        onChange={(e) => setLedgerProjectName(e.target.value)}
+                        placeholder="E.g., Company Website Redesign"
+                        className="bg-cream/25 border border-ink/10 rounded-sm py-1.5 px-2.5 text-xs text-ink/80 focus:outline-none focus:border-maroon"
                         disabled={actionLoading}
                       />
                     </div>

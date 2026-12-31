@@ -2,7 +2,7 @@
 import { q, json } from './util.js';
 
 export const DEFAULTS = {
-  company: { name: 'Ascend Media Labs', address: 'Visakhapatnam', phone: '+91 7675852618', email: 'reachus@ascendmedialabs.com',
+  company: { name: 'Ascend Media Labs', tagline: 'Web Development · SEO · Digital Marketing', address: 'Visakhapatnam', phone: '+91 7675852618', email: 'reachus@ascendmedialabs.com',
     website: 'https://www.ascendmedialabs.com', idPrefix: 'AMLEMP', timezone: 'Asia/Kolkata', currency: 'INR', dateFormat: 'DD-MM-YYYY',
     logoId: null, signatureId: null, maxUploadMb: 5 },
   attendance: { defaultShiftId: null, trackFrom: null, autoCheckIn: false, paidBreakMinutes: 0, sessionHours: 12, correctionDays: 45 },
