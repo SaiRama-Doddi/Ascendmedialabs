@@ -1,7 +1,7 @@
 // Admin login with a signed cookie, plus the email OTP for the Account section.
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
-import { getPool } from './db.js';
+import { getPool, hashPassword, checkPassword } from './db.js';
 import { safe } from './safe.js';
 
 const HOURS = 12;
@@ -40,11 +40,20 @@ export const limit = (name, max, minutes) => (req, res, next) => {
   next();
 };
 
-export const requireAdmin = (req, res, next) => {
-  req.session = readSession(req);
+// A valid cookie is not enough: a password change raises session_version and ends every older login
+export const currentSession = async req => {
+  const session = readSession(req);
+  if (!session) return null;
+  const db = await getPool();
+  const [rows] = await db.query('SELECT session_version FROM admin_users WHERE email = ?', [session.email]);
+  return rows.length && rows[0].session_version === (session.v || 0) ? session : null;
+};
+
+export const requireAdmin = safe(async (req, res, next) => {
+  req.session = await currentSession(req);
   if (!req.session) return res.status(401).json({ error: 'Missing or insufficient permissions. Please log in again.' });
   next();
-};
+});
 
 export const isPrimaryWithOtp = session => !!session && session.otp === true && session.email === primaryEmail();
 
@@ -55,21 +64,33 @@ export const authRoutes = app => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
     const db = await getPool();
-    const [rows] = await db.query('SELECT password_hash FROM admin_users WHERE email = ?', [email]);
-    const [salt, hash] = (rows[0]?.password_hash || 'x:x').split(':');
-    const given = crypto.scryptSync(password, salt, 64).toString('hex');
-    if (!rows.length || !same(given, hash)) return res.status(401).json({ error: 'Invalid email or password credentials.' });
+    const [rows] = await db.query('SELECT password_hash, session_version FROM admin_users WHERE email = ?', [email]);
+    if (!checkPassword(password, rows[0]?.password_hash) || !rows.length) return res.status(401).json({ error: 'Invalid email or password credentials.' });
     const since = new Date().toUTCString();
     await db.query('UPDATE admin_users SET last_login = ? WHERE email = ?', [since, email]);
-    const session = { email, since, otp: false, exp: Date.now() + HOURS * 3600000 };
+    const session = { email, since, v: rows[0].session_version, otp: false, exp: Date.now() + HOURS * 3600000 };
     setCookie(req, res, session);
     res.json({ user: userView(session) });
   }));
 
-  app.get('/api/auth/me', (req, res) => {
-    const session = readSession(req);
+  app.get('/api/auth/me', safe(async (req, res) => {
+    const session = await currentSession(req);
     res.json({ user: session ? userView(session) : null });
-  });
+  }));
+
+  app.post('/api/auth/password', requireAdmin, limit('password', 5, 15), safe(async (req, res) => {
+    const current = String(req.body?.currentPassword || '');
+    const next = String(req.body?.newPassword || '');
+    if (next.length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters.' });
+    const db = await getPool();
+    const [rows] = await db.query('SELECT password_hash FROM admin_users WHERE email = ?', [req.session.email]);
+    if (!checkPassword(current, rows[0]?.password_hash)) return res.status(400).json({ error: 'Current password is wrong.' });
+    if (current === next) return res.status(400).json({ error: 'New password must be different from the current one.' });
+    await db.query('UPDATE admin_users SET password_hash = ?, session_version = session_version + 1 WHERE email = ?',
+      [hashPassword(next), req.session.email]);
+    setCookie(req, res, null);
+    res.json({ success: true });
+  }));
 
   app.post('/api/auth/logout', (req, res) => { setCookie(req, res, null); res.json({ ok: true }); });
 

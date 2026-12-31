@@ -7,6 +7,7 @@ import { portfolioService, ClientProjectFinancial, PaymentInstallment, Expense }
 import { Project, Brand, LOGO } from '../constants';
 import AdminSidebar, { PAGE_META } from '../components/admin/AdminSidebar';
 import AdminOverview from '../components/admin/AdminOverview';
+import ChangePassword from '../components/admin/ChangePassword';
 import '../admin.css';
 import { motion, AnimatePresence } from 'motion/react';
 import html2canvas from 'html2canvas';
@@ -1624,7 +1625,8 @@ const AdminDashboard = () => {
 
               {/* TAB 5: SETTINGS */}
               {activeTab === 'settings' && (
-                <div className="bg-white border border-ink/5 p-8 rounded-sm shadow-sm max-w-2xl">
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+                <div className="bg-white border border-ink/5 p-8 rounded-sm shadow-sm">
                   <div className="flex items-center gap-2 mb-6 text-maroon border-b border-ink/5 pb-4">
                     <Settings size={18} />
                     <h3 className="text-base font-serif">Agency Configuration Settings</h3>
@@ -1657,6 +1659,8 @@ const AdminDashboard = () => {
                       <span>These configurations are pulled dynamically across the site. Direct edits to these global variables are disabled in this build.</span>
                     </div>
                   </div>
+                </div>
+                  <ChangePassword />
                 </div>
               )}
 

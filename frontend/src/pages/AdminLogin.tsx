@@ -9,6 +9,7 @@ const AdminLogin = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [passwordChanged] = useState(() => sessionStorage.getItem('aml_password_changed') === '1');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
@@ -34,6 +35,7 @@ const AdminLogin = () => {
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
+      sessionStorage.removeItem('aml_password_changed');
       navigate('/admin');
     } catch (err: any) {
       console.error('Login error:', err);
@@ -61,6 +63,12 @@ const AdminLogin = () => {
           <h1 className="text-3xl font-serif">Admin Login</h1>
           <p className="text-sm text-ink/60 mt-2">Manage the Ascend Media Labs website</p>
         </div>
+
+        {passwordChanged && !error && (
+          <p className="bg-green-500/10 border border-green-500/20 text-green-800 text-xs p-4 rounded-sm mb-6">
+            Password changed. Please log in with your new password.
+          </p>
+        )}
 
         {error && (
           <motion.div 

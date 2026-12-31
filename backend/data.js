@@ -1,16 +1,16 @@
 // Records API. Access rules are the same idea as the old Firestore rules.
 import { TABLES, getPool, newId, saveRecord, listRecords, getRecord } from './db.js';
-import { readSession, isPrimaryWithOtp, limit } from './auth.js';
+import { currentSession, isPrimaryWithOtp, limit } from './auth.js';
 import { safe } from './safe.js';
 
 const PUBLIC_READ = ['projects', 'brands', 'google_reviews'];
 const PUBLIC_CREATE = ['inquiries', 'edutech_registrations'];
 const CONFIDENTIAL = ['client_financials', 'expenses'];
 
-const guard = (req, res, next) => {
+const guard = safe(async (req, res, next) => {
   const { table } = req.params;
   if (!Object.hasOwn(TABLES, table)) return res.status(404).json({ error: 'Unknown collection' });
-  req.session = readSession(req);
+  req.session = await currentSession(req);
   const isPublic = (req.method === 'GET' && PUBLIC_READ.includes(table)) ||
     (req.method === 'POST' && PUBLIC_CREATE.includes(table));
   if (!isPublic && !req.session) return res.status(401).json({ error: 'Missing or insufficient permissions.' });
@@ -18,7 +18,7 @@ const guard = (req, res, next) => {
     return res.status(403).json({ error: 'Missing or insufficient permissions. Verify the OTP to open Account.' });
   }
   next();
-};
+});
 
 const isObject = v => v && typeof v === 'object' && !Array.isArray(v);
 const formLimit = limit('form', 20, 15);

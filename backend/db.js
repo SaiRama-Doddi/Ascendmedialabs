@@ -32,6 +32,12 @@ const config = () => {
 export const hashPassword = (password, salt = crypto.randomBytes(16).toString('hex')) =>
   `${salt}:${crypto.scryptSync(password, salt, 64).toString('hex')}`;
 
+export const checkPassword = (password, stored) => {
+  const [salt, hash] = String(stored || 'x:x').split(':');
+  const given = Buffer.from(hashPassword(password, salt).split(':')[1]);
+  return given.length === hash.length && crypto.timingSafeEqual(given, Buffer.from(hash));
+};
+
 const setup = async () => {
   pool = mysql.createPool({ ...config(), charset: 'utf8mb4', connectionLimit: 5 });
   for (const [table, fields] of Object.entries(TABLES)) {
@@ -51,12 +57,29 @@ const setup = async () => {
     last_login VARCHAR(40) NULL
   ) DEFAULT CHARSET=utf8mb4`);
 
-  // The admin password always follows the ADMIN_PASSWORD setting
+  // Columns added after the table was first created
+  for (const column of ['session_version INT NOT NULL DEFAULT 0', 'env_hash VARCHAR(255) NULL']) {
+    await pool.query(`ALTER TABLE admin_users ADD COLUMN ${column}`)
+      .catch(err => { if (err.code !== 'ER_DUP_FIELDNAME') throw err; });
+  }
+  await syncAdmin(pool);
+};
+
+// ADMIN_PASSWORD sets the first password. After that a password changed in Settings stays,
+// unless ADMIN_PASSWORD itself is edited (the way back in if the password is forgotten).
+const syncAdmin = async db => {
   const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
-  if (ADMIN_EMAIL && ADMIN_PASSWORD) {
-    const hash = hashPassword(ADMIN_PASSWORD);
-    await pool.query('INSERT INTO admin_users (email, password_hash) VALUES (?, ?) ON DUPLICATE KEY UPDATE password_hash = ?',
-      [ADMIN_EMAIL.toLowerCase(), hash, hash]);
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD) return;
+  const email = ADMIN_EMAIL.toLowerCase();
+  const hash = hashPassword(ADMIN_PASSWORD);
+  const [rows] = await db.query('SELECT env_hash FROM admin_users WHERE email = ?', [email]);
+  if (!rows.length) {
+    await db.query('INSERT INTO admin_users (email, password_hash, env_hash) VALUES (?, ?, ?)', [email, hash, hash]);
+  } else if (!rows[0].env_hash) {
+    await db.query('UPDATE admin_users SET env_hash = ? WHERE email = ?', [hash, email]);
+  } else if (!checkPassword(ADMIN_PASSWORD, rows[0].env_hash)) {
+    await db.query('UPDATE admin_users SET password_hash = ?, env_hash = ?, session_version = session_version + 1 WHERE email = ?',
+      [hash, hash, email]);
   }
 };
 
