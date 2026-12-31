@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { db } from '../firebase';
 import { auth } from '../firebaseAuth';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { downloadExcel, ALL_COLLECTIONS } from '../services/excelExport';
 import { portfolioService, ClientProjectFinancial, PaymentInstallment, Expense } from '../services/portfolioService';
 import { Project, Brand, LOGO } from '../constants';
 import { motion, AnimatePresence } from 'motion/react';
@@ -1100,6 +1101,36 @@ const AdminDashboard = () => {
     percentage: totalProjects > 0 ? Math.round((categoriesMap[name] / totalProjects) * 100) : 0
   })).sort((a, b) => b.count - a.count);
 
+  // Excel downloads. Account data needs the same access as the Account section (primary admin + OTP).
+  const isPrimaryAdmin = user?.email === 'ascendmedialabsinfo@gmail.com';
+  const pageExports: Record<string, [string[], string]> = {
+    projects: [['projects'], 'Projects'],
+    brands: [['brands'], 'Brands'],
+    inquiries: [['inquiries'], 'Leads'],
+    edutech_reg: [['edutech_registrations'], 'CourseRegistrations'],
+    account: [['client_financials', 'expenses'], 'Accounts']
+  };
+
+  const handleExcelDownload = async (collections: string[], fileLabel: string) => {
+    if (collections.includes('client_financials') && !isOtpVerified) {
+      alert('Please verify the OTP first, then click the download button again.');
+      handleTriggerOtp();
+      return;
+    }
+    setActionLoading(true);
+    setError('');
+    setSuccess('');
+    try {
+      const count = await downloadExcel(collections, fileLabel, user?.email || '');
+      setSuccess(`Excel downloaded. ${count} records checked against the database.`);
+    } catch (err: any) {
+      console.error('Excel export failed:', err);
+      setError(`Excel download failed: ${err.message || err}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   // Search filtering
   const filteredProjects = projects.filter(p => 
     p.title?.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -1218,7 +1249,25 @@ const AdminDashboard = () => {
             <span className="text-xs uppercase tracking-widest font-bold text-maroon">{activeTab === 'brands' ? 'Partner Brands' : activeTab}</span>
           </div>
 
-          <div className="flex items-center gap-3.5 w-full sm:w-auto justify-end">
+          <div className="flex items-center gap-3.5 w-full sm:w-auto justify-end flex-wrap">
+            {pageExports[activeTab] && (
+              <button
+                onClick={() => handleExcelDownload(...pageExports[activeTab])}
+                disabled={actionLoading}
+                className="flex items-center gap-1.5 border border-maroon/30 text-maroon rounded-sm px-3 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-maroon/5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              >
+                <Download size={13} /> This Page Excel
+              </button>
+            )}
+            {isPrimaryAdmin && (
+              <button
+                onClick={() => handleExcelDownload(ALL_COLLECTIONS, 'AllData')}
+                disabled={actionLoading}
+                className="flex items-center gap-1.5 bg-maroon text-white rounded-sm px-3 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-maroon/90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              >
+                <Download size={13} /> Download All Data
+              </button>
+            )}
             {/* Search Input */}
             {(activeTab === 'projects' || activeTab === 'inquiries' || activeTab === 'brands' || activeTab === 'edutech_reg') && (
               <div className="relative w-full sm:w-64">
