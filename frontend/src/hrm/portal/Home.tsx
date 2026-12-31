@@ -14,11 +14,11 @@ const ACTIONS: [string, string, any][] = [
 ];
 
 export default function Home() {
-  const state = useLoad<any>(() => Promise.all([hrm('/me/home'), hrm('/me/attendance/calendar'), hrm('/me/payslips')]), []);
+  const state = useLoad<any>(() => Promise.all([hrm('/me/home'), hrm('/me/attendance/calendar'), hrm('/me/payslips'), hrm('/me/payslips/month')]), []);
   const [showPay, setShowPay] = useState(false);
   const hour = new Date().getHours();
   return (
-    <Load state={state}>{([d, cal, pay]) => {
+    <Load state={state}>{([d, cal, pay, month]) => {
       const left = d.balances.filter((b: any) => b.paid).reduce((s: number, b: any) => s + Math.max(0, b.available), 0);
       const lateDays = cal.days.filter((x: any) => x.late > 0).length;
       const nextPay = () => { const [y, m, day] = today().split('-').map(Number); return dmy(new Date(Date.UTC(y, day <= pay.paymentDay ? m - 1 : m, pay.paymentDay)).toISOString()); };
@@ -61,7 +61,14 @@ export default function Home() {
             </div>
 
             <div className="flex flex-col gap-4">
-              <Section title="Salary" to="/employee/payslips" link="Payslips">
+              <Section title="Salary" to="/employee/salary" link="Details">
+                {month.live && (
+                  <div className="rounded-xl bg-[#F7F4F2] p-3 text-[12px] flex justify-between gap-3">
+                    <div><p className="text-ink/50">Earned this month</p><p className="text-lg font-bold tabular-nums">{showPay ? money(month.live.earned) : '₹ ••••••'}</p></div>
+                    <div className="text-right"><p className="text-ink/50">Still to earn</p><p className="text-lg font-bold tabular-nums">{showPay ? money(month.live.remaining) : '₹ ••••••'}</p></div>
+                  </div>
+                )}
+                {!d.payslip && month.live && <button type="button" onClick={() => setShowPay(!showPay)} className="self-start text-[12px] font-bold text-maroon cursor-pointer">{showPay ? 'Hide amounts' : 'Show amounts'}</button>}
                 {d.payslip ? (
                   <div className="flex items-center justify-between gap-3">
                     <div><p className="text-[11px] text-ink/50">Net pay, {monthName(d.payslip.month)}</p><p className="text-2xl font-bold tabular-nums">{showPay ? money(d.payslip.net) : '₹ ••••••'}</p></div>

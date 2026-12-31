@@ -77,6 +77,11 @@ export const dayStatus = (ctx, emp, date, now = Date.now()) => {
   const today = istDate(now);
   const { end } = shiftTimes(shift, date);
   const dayOver = now > end + 2 * 3600000;
+  // late and early marks that may cost salary: not on off days, leave days or days set by HR,
+  // and leaving early is judged only once the day is over
+  const excused = !!approved || !!holiday || off || !!rec?.manual_status;
+  base.lateMark = excused ? 0 : base.late;
+  base.earlyMark = excused || (date === today && !dayOver) ? 0 : base.early;
 
   if (rec?.manual_status) {
     const m = rec.manual_status;
@@ -95,8 +100,9 @@ export const dayStatus = (ctx, emp, date, now = Date.now()) => {
       const worked = rec.worked_minutes >= shift.half_day_minutes * 0.9;
       return out(worked ? 'HD' : 'A', { leavePaid: approved.paid, lop: unpaidPart + (worked ? 0 : 0.5) });
     }
-    if (rec.worked_minutes >= shift.full_day_minutes) return out(present);
-    if (rec.worked_minutes >= shift.half_day_minutes) return out('HD', { halfDay: 0.5 });
+    // the shift's grace minutes also forgive a slightly short day
+    if (rec.worked_minutes >= shift.full_day_minutes - (shift.grace_minutes || 0)) return out(present);
+    if (rec.worked_minutes >= shift.half_day_minutes) return out('HD', { halfDay: 0.5, short: (shift.full_day_minutes - rec.worked_minutes) / shift.full_day_minutes });
     if (ctx.pending.has(key)) return out('PR', { issue: 'Correction pending' });
     return out('A', { lop: 1 });
   }

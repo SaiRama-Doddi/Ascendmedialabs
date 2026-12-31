@@ -41,7 +41,7 @@ export const periodFor = (month, cycleStartDay) => {
 const round = (p, mode) => (mode === 'none' ? Math.round(p) : (mode === 'down' ? Math.floor : mode === 'up' ? Math.ceil : Math.round)(p / 100) * 100);
 
 // structures: [{effective_from, ...data}] sorted by date. days: calendar days of the salary period.
-export const calculate = ({ structures, days, settings, adjustments = [], advances = [] }) => {
+export const calculate = ({ structures, days, settings, adjustments = [], advances = [], partial = false }) => {
   const total = days.length;
   const at = date => structures.filter(s => s.effective_from <= date).at(-1) || structures[0];
   const employed = days.filter(d => d.employed);
@@ -52,10 +52,14 @@ export const calculate = ({ structures, days, settings, adjustments = [], advanc
   const earned = Object.fromEntries(Object.keys(EARNINGS).map(k => [k, 0]));
   let lop = 0;
   let lopDays = 0;
+  const dayUnits = {};
   for (const day of employed) {
     const s = at(day.date);
     for (const key of Object.keys(EARNINGS)) earned[key] += paise(s[key]) / total;
-    const units = settings.lopEnabled ? Math.min(1, day.lop + (settings.halfDayEnabled ? day.halfDay : 0)) : 0;
+    // a short day costs half a day, or only the missing time when the company chooses that
+    const short = settings.halfDayEnabled && day.halfDay ? (settings.shortMode === 'minutes' && day.short !== undefined ? day.short : day.halfDay) : 0;
+    const units = settings.lopEnabled ? Math.min(1, day.lop + short) : 0;
+    if (units) dayUnits[day.date] = units;
     lopDays += units;
     lop += units * paise(s.gross) / divisor;
   }
@@ -63,13 +67,17 @@ export const calculate = ({ structures, days, settings, adjustments = [], advanc
   const earnedGross = Object.values(earned).reduce((a, b) => a + b, 0);
   const due = employed.filter(d => !d.weeklyOff && !d.holiday).length;
   // a short divisor (26/30) must never deduct more than was earned, and a fully unpaid period pays nothing
-  lop = due > 0 && lopDays >= due ? earnedGross : Math.min(Math.round(lop), earnedGross);
+  lop = !partial && due > 0 && lopDays >= due ? earnedGross : Math.min(Math.round(lop), earnedGross);
 
   const latest = employed.length ? at(employed.at(-1).date) : structures.at(-1);
   const daily = paise(latest.gross) / divisor;
-  const lateCount = employed.filter(d => d.late > 0).length;
-  const late = settings.lateEnabled && settings.latesPerDeduction > 0
-    ? Math.min(Math.round(Math.floor(lateCount / settings.latesPerDeduction) * settings.lateDeductionDays * daily), earnedGross - lop) : 0;
+  // after the free ones, every N late (or early) days cost some days of salary or a fixed amount
+  const penalty = (enabled, count, free, every, type, cutDays, amount) => (enabled && every > 0
+    ? Math.round(Math.floor(Math.max(0, count - (free || 0)) / every) * (type === 'amount' ? paise(amount) : cutDays * daily)) : 0);
+  const lateCount = employed.filter(d => (d.lateMark ?? d.late) > 0).length;
+  const earlyCount = employed.filter(d => (d.earlyMark ?? d.early ?? 0) > (settings.earlyGraceMinutes || 0)).length;
+  const late = Math.min(penalty(settings.lateEnabled, lateCount, settings.lateFree, settings.latesPerDeduction, settings.lateCutType, settings.lateDeductionDays, settings.lateCutAmount), earnedGross - lop);
+  const early = Math.min(penalty(settings.earlyEnabled, earlyCount, settings.earlyFree, settings.earliesPerDeduction, settings.earlyCutType, settings.earlyDeductionDays, settings.earlyCutAmount), earnedGross - lop - late);
   const overtimeMinutes = employed.reduce((s, d) => s + d.overtime, 0);
   const autoOvertime = settings.overtimeEnabled
     ? Math.round(overtimeMinutes / 60 * (daily / (settings.hoursPerDay || 8)) * settings.overtimeMultiplier) : 0;
@@ -82,6 +90,7 @@ export const calculate = ({ structures, days, settings, adjustments = [], advanc
   const deductions = {};
   if (lop) deductions['Loss of Pay'] = lop;
   if (late) deductions['Late Coming'] = late;
+  if (early) deductions['Early Leaving'] = early;
   for (const [key, label] of Object.entries(DEDUCTIONS)) {
     const rule = latest.deductions?.[key];
     if (!rule || !employed.length || !ratio) continue;
@@ -105,7 +114,8 @@ export const calculate = ({ structures, days, settings, adjustments = [], advanc
   const toList = entries => entries.filter(([, v]) => v).map(([label, v]) => ({ label, amount: rupees(v) }));
   return {
     monthlyGross: latest.gross, divisor, dailyRate: rupees(Math.round(daily)), calendarDays: total, employedDays: employed.length,
-    lopDays, payableDays: Math.max(0, employed.length - lopDays), lateCount, overtimeMinutes,
+    lopDays, payableDays: Math.max(0, employed.length - lopDays), lateCount, earlyCount, overtimeMinutes, dayUnits,
+    cuts: { absent: rupees(lop), late: rupees(late), early: rupees(early) },
     earnings: toList([...Object.entries(EARNINGS).map(([k, label]) => [label, earned[k]]), ...Object.entries(additions)]),
     deductions: toList(Object.entries(deductions)),
     gross: rupees(earnedGross), additions: rupees(sum(additions)), totalDeductions: rupees(sum(deductions)), net: rupees(net),

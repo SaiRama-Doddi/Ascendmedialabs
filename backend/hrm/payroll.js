@@ -1,6 +1,6 @@
 // Salary structures, payroll runs, approval workflow, payments and payslips.
 import express from 'express';
-import { allow, can } from './access.js';
+import { allow, can, inScope, scopeSql } from './access.js';
 import { rawBody, saveUpload, sendFile } from './files.js';
 import { calendarFor, summarise } from './calendar.js';
 import { calculate, normaliseStructure, periodFor, paise } from './salary.js';
@@ -56,6 +56,38 @@ export const computeEntry = async (emp, month) => {
     employee: { code: emp.code, name: emp.full_name, department: dept?.name || '', designation: desig?.name || '', joiningDate: emp.joining_date,
       account: account ? `••••${account.slice(-4)}` : '' } };
 };
+
+// The month as it stands today: what has been earned, what was cut and what is still to come
+export const liveMonth = async (emp, month) => {
+  const { payroll } = await getSettings();
+  const structures = await structuresFor(emp.id);
+  const [from, to] = periodFor(month, payroll.cycleStartDay);
+  if (!structures.length || emp.joining_date > to || (emp.last_working_date && emp.last_working_date < from)) return null;
+  const days = await calendarFor(emp, from, to);
+  const today = istDate();
+  const counted = d => d.date < today || (d.date === today && d.code !== '-');
+  const input = { structures, settings: payroll };
+  const full = calculate({ ...input, days, adjustments: await q('SELECT type, amount, note FROM hrm_adjustments WHERE employee_id = ? AND month = ?', [emp.id, month]),
+    advances: await advancesFor(emp.id, month, to) });
+  const sofar = calculate({ ...input, days: days.map(d => (counted(d) ? d : { ...d, employed: false })), partial: true });
+  const cut = paise(sofar.cuts.absent) + paise(sofar.cuts.late) + paise(sofar.cuts.early);
+  const passed = days.filter(d => d.employed && counted(d));
+  const count = (...codes) => passed.filter(d => codes.includes(d.code)).length;
+  return {
+    month, from, to, monthly: full.monthlyGross, perDay: full.dailyRate, periodDays: full.calendarDays, countedDays: passed.length,
+    periodGross: full.gross, gross: sofar.gross, cuts: sofar.cuts, cut: cut / 100, earned: (paise(sofar.gross) - cut) / 100,
+    remaining: (paise(full.gross) - paise(sofar.gross)) / 100, expected: full.net, deductions: full.deductions,
+    present: count('P', 'WFH', 'OD'), halfDays: count('HD'), absent: count('A'), leave: passed.reduce((s, d) => s + d.paidLeave + d.unpaidLeave, 0),
+    lateCount: sofar.lateCount, earlyCount: sofar.earlyCount, lopDays: sofar.lopDays,
+    trackFrom: (await getSettings()).attendance.trackFrom,
+    rules: payroll,
+    days: passed.map(d => ({ date: d.date, code: d.code, firstIn: d.firstIn, lastOut: d.lastOut, worked: d.worked, late: d.lateMark, early: d.earlyMark,
+      cut: Math.round((sofar.dayUnits[d.date] || 0) * full.dailyRate * 100) / 100 })),
+  };
+};
+
+const payState = (emp, month, published) => one(`SELECT status, net, paid FROM hrm_payroll WHERE employee_id = ? AND month = ?${published ? " AND status IN ('Finalized','Partially Paid','Paid')" : ''}`, [emp.id, month]);
+const monthOf = req => (isMonth(req.query.month) ? req.query.month : istDate().slice(0, 7));
 
 export const generate = async (month, filter = {}) => {
   const params = [];
@@ -221,7 +253,23 @@ export const payslip = async (id, employeeId) => {
   const { company } = await getSettings();
   return { ...entryView(row), payments, company };
 };
+adminRouter.get('/live', view, route(async req => {
+  const month = monthOf(req);
+  const employees = await q(`SELECT * FROM hrm_employees WHERE archived = 0 AND status IN ('Active','Probation','Notice Period')${scopeSql(req.actor, 'id')} ORDER BY CHAR_LENGTH(code), code`);
+  const rows = [];
+  for (const emp of employees) {
+    const live = await liveMonth(emp, month);
+    rows.push({ id: emp.id, code: emp.code, name: emp.full_name, live: live && { ...live, days: undefined, rules: undefined } });
+  }
+  return { month, rows };
+}));
 adminRouter.get('/:id', view, route(req => payslip(req.params.id)));
+adminRouter.get('/live/:employeeId', view, route(async req => {
+  inScope(req.actor, req.params.employeeId);
+  const emp = (await one('SELECT * FROM hrm_employees WHERE id = ?', [req.params.employeeId])) || fail('Employee not found.', 404);
+  const month = monthOf(req);
+  return { live: await liveMonth(emp, month), payroll: await payState(emp, month) };
+}));
 
 export const selfRouter = express.Router();
 selfRouter.get('/', route(async req => {
@@ -229,6 +277,10 @@ selfRouter.get('/', route(async req => {
   const current = (await structuresFor(req.emp.id)).filter(s => s.effective_from <= istDate()).at(-1);
   const { payroll } = await getSettings();
   return { salary: current || null, paymentDay: payroll.paymentDay, rows: rows.map(entryView).map(({ data, ...r }) => ({ ...r, gross: data.gross })) };
+}));
+selfRouter.get('/month', route(async req => {
+  const month = monthOf(req);
+  return { live: await liveMonth(req.emp, month), payroll: await payState(req.emp, month, true) };
 }));
 selfRouter.get('/:id', route(req => payslip(req.params.id, req.emp.id)));
 export { METHODS };

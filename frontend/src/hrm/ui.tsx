@@ -287,9 +287,9 @@ export const Bars = ({ title, data, format = (n: number) => String(n) }: { title
   return (
     <section className={`${card} p-5`}>
       <h3 className="text-sm font-bold mb-3">{title}</h3>
-      {!data.length && <p className="text-sm text-ink/40 py-6 text-center">No data yet.</p>}
+      {!data.some(d => d.value) && <p className="text-sm text-ink/40 py-6 text-center">No data yet.</p>}
       <ul className="flex flex-col gap-2">
-        {data.map(d => (
+        {data.some(d => d.value) && data.map(d => (
           <li key={d.label} className="grid grid-cols-[minmax(0,8rem)_1fr_auto] items-center gap-3 text-[12px]" title={`${d.label}: ${format(d.value)}`}>
             <span className="truncate text-ink/65">{d.label}</span>
             <span className="h-2.5"><span className="block h-full bg-maroon rounded-r" style={{ width: `${d.value / max * 100}%` }} /></span>

@@ -108,6 +108,7 @@ adminRouter.put('/settings/:key', allow('settings.manage'), route(async req => {
   }
   if (!/^[A-Z]{2,10}$/.test(value.idPrefix ?? 'OK')) fail('Employee ID prefix must be 2 to 10 capital letters.');
   if (key === 'payroll' && (!['calendar', 'working', 'fixed30', 'fixed26', 'custom'].includes(value.divisor) || value.cycleStartDay < 1 || value.cycleStartDay > 28)) fail('Check the salary method and cycle start day (1 to 28).');
+  if (key === 'payroll' && (!['half', 'minutes'].includes(value.shortMode) || ![value.lateCutType, value.earlyCutType].every(t => ['days', 'amount'].includes(t)))) fail('Check the salary cut rules.');
   if (value.trackFrom && !isDate(value.trackFrom)) fail('Enter a valid attendance start date.');
   await saveSettings(key, value);
   await audit(req, 'settings.update', 'settings', key, before, value);

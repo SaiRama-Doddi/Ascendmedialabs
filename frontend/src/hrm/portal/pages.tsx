@@ -7,6 +7,7 @@ import MonthCalendar from '../MonthCalendar';
 import IdCard from '../IdCard';
 import Photo from '../Photo';
 import { Section, LeaveRings, AttendanceCard } from './parts';
+import SalaryMonth from '../SalaryMonth';
 
 export type Me = { id: number; code: string; name: string; photoId: number | null; role: string; permissions: string[] };
 
@@ -146,6 +147,23 @@ export const MyProfile = () => {
 };
 
 export const MySalary = () => {
+  const [month, setMonth] = useState(thisMonth());
+  const live = useLoad<any>(() => hrm(`/me/payslips/month?month=${month}`), [month]);
+  useEffect(() => { // real time: refresh every minute and when the tab is opened again
+    const timer = setInterval(live.reload, 60000);
+    window.addEventListener('focus', live.reload);
+    return () => { clearInterval(timer); window.removeEventListener('focus', live.reload); };
+  }, []);
+  return (
+    <div className="flex flex-col gap-3">
+      <input type="month" aria-label="Salary month" value={month} max={thisMonth()} onChange={e => e.target.value && setMonth(e.target.value)} className="self-start px-3 py-1.5 text-sm" />
+      <Load state={live}>{d => <SalaryMonth data={d} />}</Load>
+      <SalaryStructure />
+    </div>
+  );
+};
+
+const SalaryStructure = () => {
   const state = useLoad<any>(() => hrm('/me/payslips'), []);
   return <Load state={state}>{d => !d.salary ? <div className={card}><Empty text="Your salary is not configured yet." /></div> : (
     <div className="flex flex-col gap-3">

@@ -8,7 +8,10 @@ export const DEFAULTS = {
   attendance: { defaultShiftId: null, trackFrom: null, autoCheckIn: false, paidBreakMinutes: 0, sessionHours: 12, correctionDays: 45 },
   leave: { cycle: 'calendar' },
   payroll: { divisor: 'calendar', customDivisor: 30, cycleStartDay: 1, paymentDay: 5, lopEnabled: true, halfDayEnabled: true,
-    lateEnabled: false, latesPerDeduction: 3, lateDeductionDays: 0.5, overtimeEnabled: false, overtimeMultiplier: 1,
+    shortMode: 'half',
+    lateEnabled: false, lateFree: 0, latesPerDeduction: 3, lateCutType: 'days', lateDeductionDays: 0.5, lateCutAmount: 0,
+    earlyEnabled: false, earlyGraceMinutes: 10, earlyFree: 0, earliesPerDeduction: 3, earlyCutType: 'days', earlyDeductionDays: 0.5, earlyCutAmount: 0,
+    overtimeEnabled: false, overtimeMultiplier: 1,
     hoursPerDay: 8, rounding: 'nearest', autoDraft: false },
   idcard: { showBloodGroup: true, showEmergency: true, showJoiningDate: true, returnNote: 'If found, please return this card to the company address.' },
 };

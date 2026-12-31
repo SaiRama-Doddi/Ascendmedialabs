@@ -185,7 +185,6 @@ const SETTINGS: Record<string, { title: string; fields: Field[] }> = {
     { name: 'cycleStartDay', label: 'Cycle start day (1 = calendar month; 26 = 26th to 25th)', type: 'number' }, { name: 'paymentDay', label: 'Salary payment day of month', type: 'number' },
     { name: 'rounding', label: 'Net salary rounding', type: 'select', options: [['nearest', 'Nearest rupee'], ['up', 'Round up'], ['down', 'Round down'], ['none', 'Keep paise']] },
     { name: 'lopEnabled', label: 'Deduct unpaid leave and absence', type: 'checkbox' }, { name: 'halfDayEnabled', label: 'Deduct half days', type: 'checkbox' },
-    { name: 'lateEnabled', label: 'Deduct for late coming', type: 'checkbox' }, { name: 'latesPerDeduction', label: 'Every N late arrivals', type: 'number' }, { name: 'lateDeductionDays', label: 'deduct this many days', type: 'number' },
     { name: 'overtimeEnabled', label: 'Pay overtime automatically', type: 'checkbox' }, { name: 'overtimeMultiplier', label: 'Overtime rate (× hourly salary)', type: 'number' }, { name: 'hoursPerDay', label: 'Working hours per day', type: 'number' },
     { name: 'autoDraft', label: 'Create last month’s payroll draft automatically (1st to 7th)', type: 'checkbox', full: true }] },
   idcard: { title: 'ID card', fields: [{ name: 'showBloodGroup', label: 'Show blood group', type: 'checkbox' }, { name: 'showEmergency', label: 'Show emergency contact', type: 'checkbox' }, { name: 'showJoiningDate', label: 'Show joining date', type: 'checkbox' }, { name: 'returnNote', label: 'Return instructions', type: 'textarea' }] },
