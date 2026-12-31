@@ -188,7 +188,8 @@ export const FormModal = ({ title, fields, initial = {}, submit, onClose, label 
   );
 };
 
-export type Column<T> = { label: string; value: (row: T) => unknown; render?: (row: T) => React.ReactNode };
+// exportOnly columns are not shown on screen, but are searched and downloaded
+export type Column<T> = { label: string; value: (row: T) => unknown; render?: (row: T) => React.ReactNode; exportOnly?: boolean };
 
 export const ExportButtons = ({ title, columns, rows, totals, subtitle }: { title: string; columns: string[]; rows: unknown[][]; totals?: unknown[] | null; subtitle?: string }) => {
   const { run } = useFeedback();
@@ -240,7 +241,7 @@ export function DataTable<T>({ columns, rows, actions, exportAs, empty, toolbar,
           <table className="w-full text-left text-[13px]">
             <thead className="sticky top-0 z-[1]">
               <tr className="bg-[#F6F4F2]">
-                {columns.map((c, i) => (
+                {columns.map((c, i) => !c.exportOnly && (
                   <th key={c.label + i} className="text-[12px] font-bold text-ink/55">
                     <button type="button" onClick={() => setSort({ i, up: sort?.i === i ? !sort.up : true })} className="inline-flex items-center gap-1 cursor-pointer">{c.label}<ArrowUpDown size={11} className="opacity-40" /></button>
                   </th>
@@ -251,7 +252,7 @@ export function DataTable<T>({ columns, rows, actions, exportAs, empty, toolbar,
             <tbody className="divide-y divide-ink/6">
               {filtered.slice(current * pageSize, (current + 1) * pageSize).map((row, r) => (
                 <tr key={r} onClick={onRow ? () => onRow(row) : undefined} className={onRow ? 'cursor-pointer' : ''}>
-                  {columns.map((c, i) => <td key={i}>{c.render ? c.render(row) : String(c.value(row) ?? '')}</td>)}
+                  {columns.map((c, i) => !c.exportOnly && <td key={i}>{c.render ? c.render(row) : String(c.value(row) ?? '')}</td>)}
                   {actions && <td onClick={e => e.stopPropagation()}><div className="flex gap-1.5 justify-end">{actions(row)}</div></td>}
                 </tr>
               ))}

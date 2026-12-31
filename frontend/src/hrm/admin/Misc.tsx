@@ -1,9 +1,10 @@
 // Login data, documents, ID cards, announcements, reports and settings.
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { hrm, upload, query, dmy, dateTime, hm, today, thisMonth } from '../api';
+import { hrm, upload, query, dmy, time, dateTime, hm, today, thisMonth } from '../api';
 import { Button, Badge, Load, useLoad, useFeedback, DataTable, FormModal, Fields, Field, Values, ExportButtons, Skeleton, Empty, card } from '../ui';
 import IdCard from '../IdCard';
+import DayLogins from './DayLogins';
 import { useStaff } from './context';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -32,27 +33,68 @@ const DateRange = ({ preset, from, to, set }: { preset: string; from: string; to
   </>
 );
 
+const When = ({ at, note }: { at?: number | null; note?: string }) => (at
+  ? <><p className="font-semibold whitespace-nowrap">{time(at)}</p><p className="text-[11px] text-ink/50 whitespace-nowrap">{note || dmy(at)}</p></>
+  : <span className="text-ink/35">—</span>);
+
 export const Logins = () => {
+  const [view, setView] = useState<'days' | 'sessions'>('days');
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex gap-2">{([['days', 'Employee cards'], ['sessions', 'All sign-ins']] as const).map(([key, label]) => <Button key={key} small kind={view === key ? 'primary' : 'ghost'} onClick={() => setView(key)}>{label}</Button>)}</div>
+      {view === 'days' ? <DayLogins /> : <Sessions />}
+    </div>
+  );
+};
+
+const Sessions = () => {
   const { can, employeeOptions, departmentOptions } = useStaff();
   const { run, confirm } = useFeedback();
   const [f, setF] = useState<Values>({ preset: 'week', from: range('week')[0], to: today(), employee: '', department: '', status: '' });
   const set = (x: Values) => setF(o => ({ ...o, ...x }));
   const { preset, ...params } = f;
   const state = useLoad<any>(() => hrm(`/admin/logins${query(params)}`), [JSON.stringify(params)]);
+  const spent = (s: any) => hm(((s.logout_at || s.last_seen) - s.login_at) / 60000);
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-ink/50">These are website logins. They are separate from attendance check-in and check-out.</p>
-      <Load state={state}>{d => <DataTable exportAs="Login data" rows={d.rows} empty="No logins in this period."
-        toolbar={<>
-          <DateRange preset={preset} from={f.from} to={f.to} set={(p, from, to) => set({ preset: p, from, to })} />
-          <Pick label="All employees" value={f.employee} onChange={employee => set({ employee })} options={employeeOptions} />
-          <Pick label="All departments" value={f.department} onChange={department => set({ department })} options={departmentOptions} />
-          <Pick label="All sessions" value={f.status} onChange={status => set({ status })} options={['Active', 'Logged Out', 'Session Expired', 'Admin Revoked']} />
+      <div className={`${card} p-3 flex flex-wrap items-center gap-2`}>
+        <select aria-label="Period" value={preset} onChange={e => set(e.target.value === 'custom' ? { preset: 'custom' } : { preset: e.target.value, from: range(e.target.value)[0], to: range(e.target.value)[1] })} className="px-2 py-1.5 text-sm">{PRESETS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+        {preset === 'custom' && <>
+          <input type="date" aria-label="From" value={f.from} onChange={e => set({ from: e.target.value })} className="px-2 py-1.5 text-sm" />
+          <span className="text-xs text-ink/45">to</span>
+          <input type="date" aria-label="To" value={f.to} onChange={e => set({ to: e.target.value })} className="px-2 py-1.5 text-sm" />
         </>}
-        columns={[{ label: 'Employee ID', value: (s: any) => s.code }, { label: 'Name', value: (s: any) => s.name }, { label: 'Login', value: (s: any) => dateTime(s.login_at) }, { label: 'Logout', value: (s: any) => dateTime(s.logout_at) },
-          { label: 'Duration', value: (s: any) => hm(((s.logout_at || s.last_seen) - s.login_at) / 60000) }, { label: 'Device', value: (s: any) => s.device }, { label: 'Browser', value: (s: any) => s.browser }, { label: 'OS', value: (s: any) => s.os }, { label: 'IP', value: (s: any) => s.ip },
-          { label: 'Last activity', value: (s: any) => dateTime(s.last_seen) }, { label: 'Status', value: (s: any) => s.status, render: (s: any) => <Badge>{s.status}</Badge> }, { label: 'Reason', value: (s: any) => s.reason || '' }]}
-        actions={can('logins.manage') ? (s: any) => s.status === 'Active' ? <Button small kind="danger" onClick={async () => { if (await confirm(`End this session of ${s.name}?`)) run(async () => { await hrm(`/admin/logins/${s.id}/revoke`, 'POST', {}); state.reload(); }, 'Session ended'); }}>Revoke</Button> : null : undefined} />}</Load>
+        <Pick label="All employees" value={f.employee} onChange={employee => set({ employee })} options={employeeOptions} />
+        <Pick label="All departments" value={f.department} onChange={department => set({ department })} options={departmentOptions} />
+        <Pick label="All sessions" value={f.status} onChange={status => set({ status })} options={['Active', 'Logged Out', 'Session Expired', 'Admin Revoked']} />
+      </div>
+      <Load state={state}>{d => (
+        <>
+          <div className="grid grid-cols-3 gap-3">
+            {([['Signed in now', new Set(d.rows.filter((s: any) => s.status === 'Active').map((s: any) => s.employee_id)).size],
+              ['People who signed in', new Set(d.rows.map((s: any) => s.employee_id)).size], ['Total sign-ins', d.rows.length]] as [string, number][])
+              .map(([label, n]) => <div key={label} className={`${card} p-4`}><p className="text-2xl font-bold">{n}</p><p className="text-[12px] text-ink/50">{label}</p></div>)}
+          </div>
+          <DataTable exportAs="Login data" rows={d.rows} empty="No one signed in during this period."
+            columns={[
+              { label: 'Employee', value: (s: any) => `${s.name} ${s.code}`, render: (s: any) => (
+                <div className="flex items-center gap-2.5"><span className="w-9 h-9 rounded-full bg-maroon/10 text-maroon font-bold flex items-center justify-center shrink-0">{s.name?.[0]?.toUpperCase()}</span>
+                  <div><p className="font-bold">{s.name}</p><p className="text-[11px] text-ink/50">{s.code}</p></div></div>) },
+              { label: 'Signed in', value: (s: any) => dateTime(s.login_at), render: (s: any) => <When at={s.login_at} /> },
+              { label: 'Signed out', value: (s: any) => dateTime(s.logout_at), render: (s: any) => (s.status === 'Active'
+                ? <><p className="font-semibold text-emerald-700 whitespace-nowrap">Still signed in</p><p className="text-[11px] text-ink/50 whitespace-nowrap">Last active {time(s.last_seen)}</p></>
+                : <When at={s.logout_at} />) },
+              { label: 'Time spent', value: spent },
+              { label: 'Used on', value: (s: any) => `${s.browser} ${s.os} ${s.device}`, render: (s: any) => <div title={`IP address: ${s.ip}`}><p className="font-semibold">{s.browser} · {s.os}</p><p className="text-[11px] text-ink/50">{s.device}</p></div> },
+              { label: 'Status', value: (s: any) => s.status, render: (s: any) => <Badge>{s.status}</Badge> },
+              { label: 'IP address', value: (s: any) => s.ip, exportOnly: true },
+              { label: 'Last activity', value: (s: any) => dateTime(s.last_seen), exportOnly: true },
+              { label: 'Reason', value: (s: any) => s.reason || '', exportOnly: true },
+            ]}
+            actions={can('logins.manage') ? (s: any) => s.status === 'Active' ? <Button small kind="danger" onClick={async () => { if (await confirm(`Sign ${s.name} out of this device?`)) run(async () => { await hrm(`/admin/logins/${s.id}/revoke`, 'POST', {}); state.reload(); }, 'Signed out'); }}>Revoke</Button> : null : undefined} />
+        </>
+      )}</Load>
+      <p className="text-xs text-ink/50">These are sign-ins to the employee portal. Check in and check out are under Time &amp; Leave → Attendance.</p>
     </div>
   );
 };

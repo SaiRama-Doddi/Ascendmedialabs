@@ -16,7 +16,9 @@ import { sendFile, DOC_KINDS } from './files.js';
 import { dashboard } from './dashboard.js';
 import { runJobs } from './jobs.js';
 import { safe } from '../safe.js';
-import { q, one, route, fail, audit } from './util.js';
+import { q, one, route, fail, audit, json, isDate, istDate, atIst, datesBetween } from './util.js';
+import { loadContext, dayStatus } from './calendar.js';
+import { cropFor } from './idcards.js';
 
 const router = express.Router();
 
@@ -61,6 +63,33 @@ admin.get('/logins', allow('logins.view'), route(async req => {
   await q(`UPDATE hrm_sessions SET status = 'Session Expired', reason = 'Expired' WHERE status = 'Active' AND expires_at < ?`, [Date.now()]);
   return { rows: await q(`SELECT s.id, s.employee_id, e.code, e.full_name AS name, s.login_at, s.logout_at, s.last_seen, s.device, s.browser, s.os, s.ip, s.status, s.reason
     FROM hrm_sessions s JOIN hrm_employees e ON e.id = s.employee_id${where} ORDER BY s.id DESC LIMIT 1000`, params) };
+}));
+// Every employee with their check-in, check-out and sign-ins for a day or a range of days
+admin.get('/logins/days', allow('logins.view'), route(async req => {
+  const today = istDate();
+  const from = isDate(req.query.from) ? req.query.from : today;
+  const to = isDate(req.query.to) ? req.query.to : from;
+  if (to < from) fail('The "to" date is before the "from" date.');
+  if (datesBetween(from, to).length > 93) fail('Choose 3 months or less.');
+  const params = [];
+  let where = ` WHERE e.archived = 0 AND e.status IN ('Active','Probation','Notice Period')${scopeSql(req.actor, 'e.id')}`;
+  if (req.query.department) { where += ' AND e.department_id = ?'; params.push(req.query.department); }
+  const people = await q(`SELECT e.*, g.name AS designation FROM hrm_employees e LEFT JOIN hrm_designations g ON g.id = e.designation_id${where} ORDER BY CHAR_LENGTH(e.code), e.code`, params);
+  const ids = people.length ? people.map(e => e.id) : [0];
+  await q(`UPDATE hrm_sessions SET status = 'Session Expired', reason = 'Expired' WHERE status = 'Active' AND expires_at < ?`, [Date.now()]);
+  const sessions = await q(`SELECT id, employee_id, login_at, logout_at, last_seen, device, browser, os, ip, status FROM hrm_sessions
+    WHERE employee_id IN (?) AND login_at >= ? AND login_at < ? ORDER BY login_at`, [ids, atIst(from, 0), atIst(to, 0) + 86400000]);
+  // work times are part of attendance, so they need that permission too
+  const ctx = can(req.actor, 'attendance.view') ? await loadContext(ids, from, to) : null;
+  const dates = datesBetween(from, to).filter(d => d <= today);
+  return { from, to, rows: people.map(e => ({
+    id: e.id, code: e.code, name: e.full_name, designation: e.designation, photoId: e.photo_id, photoCrop: cropFor(json(e.profile, {}), e.photo_id),
+    days: dates.filter(d => d >= e.joining_date).map(date => {
+      const day = ctx && dayStatus(ctx, e, date);
+      return { date, code: day?.code || '-', checkIn: day?.firstIn || null, checkOut: day?.lastOut || null, worked: day?.worked || 0, breaks: day?.breaks || 0,
+        late: day?.late || 0, early: day?.early || 0, sessions: sessions.filter(s => s.employee_id === e.id && istDate(s.login_at) === date) };
+    }),
+  })) };
 }));
 admin.post('/logins/:id/revoke', allow('logins.manage'), route(async req => {
   const session = (await one('SELECT * FROM hrm_sessions WHERE id = ?', [req.params.id])) || fail('Session not found.', 404);
