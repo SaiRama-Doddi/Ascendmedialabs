@@ -6,6 +6,7 @@ import { hrm, upload, dmy, time, hm, money, today, thisMonth, dateTime, monthNam
 import { Button, Badge, Load, useLoad, useFeedback, DataTable, FormModal, Fields, StatCard, Empty, card, Field, Values } from '../ui';
 import MonthCalendar from '../MonthCalendar';
 import IdCard from '../IdCard';
+import Photo from '../Photo';
 
 export type Me = { id: number; code: string; name: string; photoId: number | null; role: string; permissions: string[] };
 
@@ -63,7 +64,7 @@ export const Dashboard = () => {
       return (
         <div className="flex flex-col gap-4">
           <div className={`${card} p-4 flex items-center gap-4`}>
-            {d.employee.photoId ? <img src={`/api/hrm/me/files/${d.employee.photoId}`} alt="" className="w-14 h-14 rounded-full object-cover" /> : <span className="w-14 h-14 rounded-full bg-maroon/10 text-maroon text-xl font-bold flex items-center justify-center">{d.employee.name[0]}</span>}
+            {d.employee.photoId ? <Photo src={`/api/hrm/me/files/${d.employee.photoId}`} crop={d.employee.photoCrop} width={72} /> : <span className="w-14 h-14 rounded-full bg-maroon/10 text-maroon text-xl font-bold flex items-center justify-center">{d.employee.name[0]}</span>}
             <div><h2 className="text-lg font-bold">{hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, {d.employee.name.split(' ')[0]}</h2>
               <p className="text-xs text-ink/55">{[d.employee.code, d.employee.designation || 'Team member', d.employee.department].filter(Boolean).join(' · ')}</p></div>
           </div>

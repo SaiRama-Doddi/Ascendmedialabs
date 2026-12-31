@@ -9,6 +9,9 @@ import { q, one, insert, route, fail, json, isDate, istDate, audit } from './uti
 
 const GONE = ['Inactive', 'Terminated', 'Relieved', 'Resigned'];
 
+// the saved card framing; a newly uploaded photo starts fresh
+export const cropFor = (profile, photoId) => (profile?.photoCrop?.photoId === photoId ? profile.photoCrop : null);
+
 export const cardData = async (employeeId, { issue = true } = {}) => {
   const e = (await one(`SELECT e.*, d.name AS department, g.name AS designation FROM hrm_employees e
     LEFT JOIN hrm_departments d ON d.id = e.department_id LEFT JOIN hrm_designations g ON g.id = e.designation_id WHERE e.id = ?`, [employeeId])) || fail('Employee not found.', 404);
@@ -22,7 +25,7 @@ export const cardData = async (employeeId, { issue = true } = {}) => {
   return { company, card: card && { token: card.token, issuedAt: card.issued_at, revoked: !!card.revoked_at, validUntil: card.valid_until },
     note: idcard.returnNote,
     employee: { id: e.id, code: e.code, name: e.full_name, department: e.department, designation: e.designation, photoId: e.photo_id,
-      photoCrop: profile.photoCrop?.photoId === e.photo_id ? profile.photoCrop : null, // a new photo starts centred
+      photoCrop: cropFor(profile, e.photo_id),
       bloodGroup: idcard.showBloodGroup ? profile.bloodGroup : null,
       emergency: idcard.showEmergency ? [profile.emergencyName, profile.emergencyNumber].filter(Boolean).join(' · ') : null,
       joiningDate: idcard.showJoiningDate ? e.joining_date : null } };

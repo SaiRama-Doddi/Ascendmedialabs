@@ -57,18 +57,29 @@ export const update = (table, data, id, conn) => {
   return q(`UPDATE ${table} SET ${keys.map(k => `\`${k}\` = ?`).join(',')} WHERE id = ?`, [...keys.map(k => data[k]), id], conn);
 };
 
+// The pool has 5 connections. Work inside a transaction also runs queries outside it, so if every
+// connection were held by a transaction they would all wait for each other forever. Only let a few in.
+const MAX_TRANSACTIONS = 2;
+let running = 0;
+const queue = [];
+const enter = () => (running < MAX_TRANSACTIONS ? void running++ : new Promise(resolve => queue.push(resolve)));
+const leave = () => { const next = queue.shift(); if (next) next(); else running--; };
+
 export const transaction = async work => {
-  const conn = await (await getPool()).getConnection();
+  await enter();
+  let conn;
   try {
+    conn = await (await getPool()).getConnection();
     await conn.beginTransaction();
     const result = await work(conn);
     await conn.commit();
     return result;
   } catch (err) {
-    await conn.rollback();
+    await conn?.rollback();
     throw err;
   } finally {
-    conn.release();
+    conn?.release();
+    leave();
   }
 };
 

@@ -142,7 +142,8 @@ adminRouter.get('/day', allow('attendance.view'), route(async req => {
   const date = isDate(req.query.date) ? req.query.date : istDate();
   const employees = await teamEmployees(req.actor, req.query);
   const ctx = await loadContext(employees.map(e => e.id), date, date);
-  return { date, rows: employees.map(e => ({ id: e.id, code: e.code, name: e.full_name, workMode: e.work_mode, ...dayStatus(ctx, e, date) }))
+  // the day's status is dayCode, so it cannot overwrite the Employee ID
+  return { date, rows: employees.map(e => { const { code: dayCode, ...day } = dayStatus(ctx, e, date); return { ...day, dayCode, id: e.id, code: e.code, name: e.full_name, workMode: e.work_mode }; })
     .filter(r => r.employed) };
 }));
 

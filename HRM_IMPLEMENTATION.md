@@ -48,9 +48,11 @@ API is under `/api/hrm` (`backend/hrm/`). Screens are in `frontend/src/hrm/`.
 
 ## Testing
 
-- Backend end-to-end: 69/69 checks passed on a temporary MySQL with made-up employees.
-- Browser (Chrome): employee creation form, all HRM tabs and employee detail tabs, payslip, report exports, ID card PDF/PNG, employee login, check-in, and phone-width layout of the portal.
-- Other buttons (for example leave approval and holiday entry) were tested through the API, not clicked in the browser.
+- Backend end-to-end: 74/74 checks passed on a temporary MySQL with made-up employees.
+- Browser (Chrome): admin and employee actions clicked through (leave apply/approve/partial/reject/cancel, corrections, attendance marking, payroll up to payment, employee detail tabs, documents, 28 reports), plus report exports, ID card PDF/PNG and phone-width layout of the portal.
+- Concurrency: 10 to 12 simultaneous employee creations, check-ins, leave requests and approvals all succeeded.
+- These test scripts are not part of the project.
+- Leave allocation is for the full year, also for people who join late (no proration).
 - `npm run lint` and `npm run build` pass.
 - Not tested against the Hostinger database.
 

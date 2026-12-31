@@ -36,9 +36,12 @@ const addLedger = (employeeId, typeId, year, kind, days, ref, note, by, conn) =>
   [employeeId, typeId, year, kind, days, ref, note, Date.now(), by], conn);
 
 // Yearly allocation, monthly accrual and carry forward. Safe to run any number of times.
+// The yearly allocation follows the current policy; adjustments made by an admin are separate entries and stay.
+// For a coming year only the yearly allocation is credited: accrual and carry forward are not known yet.
 export const creditLeaves = async (date = istDate()) => {
   const year = await leaveYear(date);
   const month = date.slice(0, 7);
+  const future = year > await leaveYear(istDate());
   const employees = await q(`SELECT * FROM hrm_employees WHERE archived = 0 AND status IN ('Active','Probation','Notice Period') AND joining_date <= ?`, [date]);
   const types = await q('SELECT * FROM hrm_leave_types WHERE active = 1');
   let added = 0;
@@ -50,12 +53,14 @@ export const creditLeaves = async (date = istDate()) => {
       const annual = override === undefined || override === '' ? Number(t.annual_days) : Number(override);
       let r;
       if (Number(t.monthly_accrual) > 0 && (override === undefined || override === '')) {
-        r = await addLedger(e.id, t.id, year, 'accrual', t.monthly_accrual, `accrual:${e.id}:${t.id}:${month}`, month, 'system');
-      } else if (annual > 0) {
-        r = await addLedger(e.id, t.id, year, 'allocation', annual, `alloc:${e.id}:${t.id}:${year}`, `Year ${year}`, 'system');
+        if (!future) r = await addLedger(e.id, t.id, year, 'accrual', t.monthly_accrual, `accrual:${e.id}:${t.id}:${month}`, month, 'system');
+      } else {
+        const ref = `alloc:${e.id}:${t.id}:${year}`;
+        if (annual > 0) await addLedger(e.id, t.id, year, 'allocation', annual, ref, `Year ${year}`, 'system');
+        r = await q('UPDATE hrm_leave_ledger SET days = ? WHERE ref = ? AND days <> ?', [annual, ref, annual]);
       }
       added += r?.affectedRows || 0;
-      if (t.carry_forward) { // unused days of last year, up to the limit; the rest lapses
+      if (t.carry_forward && !future) { // unused days of last year, up to the limit; the rest lapses
         const { left } = await one('SELECT COALESCE(SUM(days), 0) AS `left` FROM hrm_leave_ledger WHERE employee_id = ? AND leave_type_id = ? AND year = ?', [e.id, t.id, year - 1]);
         const carry = Math.min(Number(left), Number(t.max_carry));
         if (carry > 0) added += (await addLedger(e.id, t.id, year, 'carry', carry, `carry:${e.id}:${t.id}:${year}`, `From ${year - 1}`, 'system')).affectedRows;
@@ -82,6 +87,9 @@ const apply = async (req, emp, body) => {
   if (span.length > 366) fail('Date range is too long.');
   const file = body.fileId && await one('SELECT id FROM hrm_files WHERE id = ? AND employee_id = ?', [body.fileId, emp.id]);
   if (type.document_required && !file) fail('A supporting document is required for this leave type.');
+
+  // leave for next year can be requested before the yearly job has run
+  if (year > await leaveYear(istDate())) await creditLeaves(from);
 
   return transaction(async conn => {
     await q('SELECT id FROM hrm_employees WHERE id = ? FOR UPDATE', [emp.id], conn); // one request at a time per employee
@@ -167,8 +175,8 @@ const typeData = body => {
 
 export const adminRouter = express.Router();
 adminRouter.get('/types', allow('leave.view'), route(async () => ({ rows: await q('SELECT * FROM hrm_leave_types ORDER BY id') })));
-adminRouter.post('/types', allow('leave.manage'), route(async req => ({ id: await insert('hrm_leave_types', typeData(req.body)) })));
-adminRouter.put('/types/:id', allow('leave.manage'), route(async req => { await update('hrm_leave_types', typeData(req.body), Number(req.params.id)); return { ok: true }; }));
+adminRouter.post('/types', allow('leave.manage'), route(async req => { const id = await insert('hrm_leave_types', typeData(req.body)); await creditLeaves(); return { id }; }));
+adminRouter.put('/types/:id', allow('leave.manage'), route(async req => { await update('hrm_leave_types', typeData(req.body), Number(req.params.id)); await creditLeaves(); return { ok: true }; }));
 
 adminRouter.get('/', allow('leave.view'), route(async req => {
   const params = [];

@@ -85,7 +85,7 @@ const DARK = '#3A1F1B';
 const CREAM = '#F5F2ED';
 const GOLD = '#D9A86C';
 export type Crop = { zoom: number; x: number; y: number };
-export const NO_CROP: Crop = { zoom: 1, x: 50, y: 50 };
+export const NO_CROP: Crop = { zoom: 1, x: 50, y: 15 }; // faces are usually near the top
 
 const canvas = () => {
   const c = document.createElement('canvas');

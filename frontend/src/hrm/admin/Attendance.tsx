@@ -68,7 +68,7 @@ const Attendance = () => {
         columns={[
           ...(can('attendance.edit') ? [{ label: '✓', value: (r: any) => (picked.includes(r.id) ? 'Yes' : ''), render: (r: any) => <input type="checkbox" aria-label={`Select ${r.name}`} checked={picked.includes(r.id)} onChange={e => setPicked(e.target.checked ? [...picked, r.id] : picked.filter(i => i !== r.id))} /> }] : []),
           { label: 'Employee ID', value: (r: any) => r.code }, { label: 'Name', value: (r: any) => r.name },
-          { label: 'Status', value: (r: any) => CODE_NAMES[r.code] || r.code, render: (r: any) => <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${codeColor(r.code)}`}>{CODE_NAMES[r.code] || r.code}</span> },
+          { label: 'Status', value: (r: any) => CODE_NAMES[r.dayCode] || r.dayCode, render: (r: any) => <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${codeColor(r.dayCode)}`}>{CODE_NAMES[r.dayCode] || r.dayCode}</span> },
           { label: 'Check in', value: (r: any) => time(r.firstIn) }, { label: 'Check out', value: (r: any) => time(r.lastOut) }, { label: 'Worked', value: (r: any) => hm(r.worked) },
           { label: 'Break', value: (r: any) => hm(r.breaks) }, { label: 'Late (min)', value: (r: any) => r.late }, { label: 'Early (min)', value: (r: any) => r.early }, { label: 'Overtime', value: (r: any) => hm(r.overtime) }, { label: 'Remarks', value: (r: any) => r.remarks },
         ]}

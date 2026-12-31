@@ -2,7 +2,7 @@
 import express from 'express';
 import { rawBody, saveUpload, sendFile, DOC_KINDS } from './files.js';
 import { present, SELF_EDITABLE } from './employees.js';
-import { cardData } from './idcards.js';
+import { cardData, cropFor } from './idcards.js';
 import { publishedFor, notificationList, markRead } from './comms.js';
 import { holidayApplies } from './calendar.js';
 import { todayFor, selfRouter as attendance } from './attendance.js';
@@ -19,7 +19,7 @@ router.get('/home', route(async req => {
   const names = await one('SELECT (SELECT name FROM hrm_departments WHERE id = ?) AS department, (SELECT name FROM hrm_designations WHERE id = ?) AS designation', [e.department_id, e.designation_id]);
   const today = istDate();
   return {
-    employee: { id: e.id, code: e.code, name: e.full_name, photoId: e.photo_id, ...names },
+    employee: { id: e.id, code: e.code, name: e.full_name, photoId: e.photo_id, photoCrop: cropFor(json(e.profile, {}), e.photo_id), ...names },
     today: await todayFor(e),
     balances: await balances(e, await leaveYear(today)),
     pendingLeaves: (await one(`SELECT COUNT(*) AS n FROM hrm_leaves WHERE employee_id = ? AND status = 'Pending'`, [e.id])).n,

@@ -2036,6 +2036,7 @@ const AdminDashboard = () => {
                                 <th className="p-3 text-[9px] uppercase tracking-wider font-bold text-ink/50 w-60">Client Name</th>
                                 <th className="p-3 text-[9px] uppercase tracking-wider font-bold text-ink/50 w-56">Project Name</th>
                                 <th className="p-3 text-[9px] uppercase tracking-wider font-bold text-ink/50 w-32">Total Amount</th>
+                                <th className="p-3 text-[9px] uppercase tracking-wider font-bold text-ink/50 w-32">Advance Paid</th>
                                 <th className="p-3 text-[9px] uppercase tracking-wider font-bold text-ink/50 w-32">Balance Due</th>
                                 <th className="p-3 text-[9px] uppercase tracking-wider font-bold text-ink/50 w-32">End Date</th>
                                 <th className="p-3 text-[9px] uppercase tracking-wider font-bold text-ink/50 text-right w-36">Actions</th>
@@ -2044,7 +2045,7 @@ const AdminDashboard = () => {
                             <tbody className="divide-y divide-ink/5">
                               {filteredLedgerProjects.length === 0 ? (
                                 <tr>
-                                  <td colSpan={8} className="p-8 text-center text-xs text-ink/40 font-medium">
+                                  <td colSpan={9} className="p-8 text-center text-xs text-ink/40 font-medium">
                                     No client ledger records found. Click "Add Project" to log your first client ledger.
                                   </td>
                                 </tr>
@@ -2056,7 +2057,6 @@ const AdminDashboard = () => {
                                       <td className="p-3 text-xs text-ink/70 font-mono">{p.date || 'N/A'}</td>
                                       <td className="p-3">
                                         <p className="text-xs font-bold text-ink/80 truncate" title={p.clientName}>{p.clientName}</p>
-                                        {p.projectName && <p className="text-[11px] font-semibold text-maroon truncate" title={p.projectName}>{p.projectName}</p>}
                                         <p className="text-[10px] text-ink/50 mt-0.5 truncate" title={`Contact: ${p.clientNumber}`}>
                                           Contact: {p.clientNumber || 'N/A'}
                                         </p>
@@ -2073,8 +2073,16 @@ const AdminDashboard = () => {
                                           )}
                                         </div>
                                       </td>
-                                      <td className="p-3 text-xs text-ink/75 truncate font-semibold" title={p.requirement}>{p.requirement || 'N/A'}</td>
+                                      <td className="p-3 text-xs text-ink/75">
+                                        <p className="font-semibold truncate" title={p.projectName || p.requirement}>{p.projectName || p.requirement || 'N/A'}</p>
+                                        {p.projectName && p.requirement && <p className="text-[10px] text-ink/50 truncate" title={p.requirement}>{p.requirement}</p>}
+                                      </td>
                                       <td className="p-3 text-xs font-bold font-mono text-ink/80">₹{(p.agreedAmount || 0).toLocaleString('en-IN')}</td>
+                                      <td className="p-3 text-xs font-mono">
+                                        <p className="font-bold text-green-700">₹{(p.advanceReceived || 0).toLocaleString('en-IN')}</p>
+                                        {p.advanceReceived > 0 && p.advanceReceivedDate && <p className="text-[10px] text-ink/50">{p.advanceReceivedDate}</p>}
+                                        {(p.balancePaymentReceived || 0) > 0 && <p className="text-[10px] text-ink/50">+ ₹{(p.balancePaymentReceived || 0).toLocaleString('en-IN')} later</p>}
+                                      </td>
                                       <td className="p-3">
                                         <div className="text-xs font-bold font-mono text-ink/80">
                                           <span className={p.balanceToBeReceived > 0 ? 'text-maroon' : 'text-green-700'}>

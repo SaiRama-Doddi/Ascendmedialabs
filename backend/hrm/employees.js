@@ -5,6 +5,8 @@ import { allow, can, inScope, scopeSql, ACTIONS, MODULES, ROLES } from './access
 import { endSessions, passwordProblem } from './employeeAuth.js';
 import { rawBody, saveUpload, DOC_KINDS } from './files.js';
 import { getSettings } from './settings.js';
+import { cropFor } from './idcards.js';
+import { creditLeaves } from './leave.js';
 import { q, one, insert, update, route, fail, need, text, oneOf, isDate, json, audit, transaction, notify, istDate } from './util.js';
 
 export const EMPLOYMENT_TYPES = ['Full Time', 'Part Time', 'Internship', 'Contract', 'Freelancer', 'Trainee'];
@@ -121,7 +123,7 @@ export const present = (row, { bank = false } = {}) => {
     bank: bank ? b : { ...b, accountNumber: mask(b.accountNumber), upi: mask(b.upi) } };
 };
 
-const LIST = `SELECT e.id, e.code, e.full_name, e.email, e.mobile, e.photo_id, e.joining_date, e.employment_type, e.work_mode, e.status, e.archived,
+const LIST = `SELECT e.id, e.code, e.full_name, e.email, e.mobile, e.photo_id, e.profile, e.joining_date, e.employment_type, e.work_mode, e.status, e.archived,
   e.role, e.login_enabled, e.department_id, e.designation_id, d.name AS department, g.name AS designation
   FROM hrm_employees e LEFT JOIN hrm_departments d ON d.id = e.department_id LEFT JOIN hrm_designations g ON g.id = e.designation_id`;
 const SORT = { code: 'CHAR_LENGTH(e.code), e.code', name: 'e.full_name', joining: 'e.joining_date', department: 'd.name', status: 'e.status' };
@@ -141,7 +143,8 @@ export const listEmployees = async (actor, query) => {
   const page = Math.max(1, Number(query.page) || 1);
   const { total } = await one(`SELECT COUNT(*) AS total FROM hrm_employees e${where}`, params);
   const rows = await q(`${LIST}${where} ORDER BY ${SORT[query.sort] || SORT.code} ${query.dir === 'desc' ? 'DESC' : 'ASC'} LIMIT ${size} OFFSET ${(page - 1) * size}`, params);
-  return { rows, total, page, size };
+  // only the photo framing leaves the profile
+  return { rows: rows.map(({ profile, ...row }) => ({ ...row, photo_crop: cropFor(json(profile, {}), row.photo_id) })), total, page, size };
 };
 
 const router = express.Router();
@@ -186,6 +189,7 @@ router.post('/', allow('employees.create'), route(async req => {
     return { id: newId, code };
   });
   await notify(0, 'employee', 'New employee added', `${data.full_name} (${created.code})`, 'employees');
+  await creditLeaves();
   return created;
 }));
 
@@ -223,6 +227,7 @@ router.put('/:id', allow('employees.edit'), route(async req => {
   if (['Inactive', 'Terminated', 'Relieved', 'Resigned'].includes(data.status) && data.status !== old.status) {
     await q('UPDATE hrm_idcards SET revoked_at = ? WHERE employee_id = ? AND revoked_at IS NULL', [Date.now(), n]);
   }
+  await creditLeaves();
   const changed = Object.keys(data).filter(k => !['profile', 'bank', 'config'].includes(k) && String(data[k] ?? '') !== String(old[k] ?? ''));
   await audit(req, 'employee.update', 'employee', n, Object.fromEntries(changed.map(k => [k, old[k]])),
     { ...Object.fromEntries(changed.map(k => [k, data[k]])), sections: ['profile', 'bank', 'config'].filter(k => data[k] && data[k] !== old[k]) });

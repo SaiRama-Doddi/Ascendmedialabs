@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { LayoutGrid, List as ListIcon, Plus } from 'lucide-react';
-import { hrm, upload, query, dmy, money, dateTime, today } from '../api';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { LayoutGrid, List as ListIcon, Plus, Pencil, CreditCard } from 'lucide-react';
+import { hrm, upload, query, dmy, money, dateTime, today, CODE_NAMES } from '../api';
 import { Button, Badge, Load, useLoad, useFeedback, card, Empty, Skeleton, ErrorBox, ExportButtons, DataTable, FormModal, Field, Values } from '../ui';
 import { useStaff } from './context';
 import EmployeeForm, { personalFields, bankFields, salaryFields, salaryBody, useEmploymentFields, configFields, configBody, age } from './EmployeeForm';
 import { AttendanceMonth } from './Attendance';
 import IdCard from '../IdCard';
+import Photo from '../Photo';
+import type { Crop } from '../documents';
 
-export const Avatar = ({ id, name, size = 36 }: { id?: number | null; name: string; size?: number }) => (id
-  ? <img src={`/api/hrm/admin/files/${id}`} alt="" style={{ width: size, height: size }} className="rounded-full object-cover shrink-0" />
+export const Avatar = ({ id, name, size = 36, crop }: { id?: number | null; name: string; size?: number; crop?: Crop | null }) => (id
+  ? <Photo src={`/api/hrm/admin/files/${id}`} crop={crop} width={size} />
   : <span style={{ width: size, height: size }} className="rounded-full bg-maroon/10 text-maroon font-bold flex items-center justify-center shrink-0">{name?.[0]?.toUpperCase()}</span>);
 
 const EmployeeList = () => {
@@ -30,7 +32,7 @@ const EmployeeList = () => {
       Promise.all([hrm(`/admin/employees${query({ ...filter, page, size: 20 })}`), hrm(`/admin/employees${query({ ...filter, size: 1000 })}`), can('attendance.view') ? hrm('/admin/attendance/day') : { rows: [] }])
         .then(([one, every, day]) => {
           if (!live) return;
-          const status = new Map(day.rows.map((r: any) => [r.id, r.code]));
+          const status = new Map(day.rows.map((r: any) => [r.id, r.dayCode]));
           const add = (r: any) => ({ ...r, today: status.get(r.id) || '-' });
           setData({ ...one, rows: one.rows.map(add) });
           setAll(every.rows.map(add));
@@ -74,7 +76,7 @@ const EmployeeList = () => {
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {data.rows.map((r: any) => (
             <button key={r.id} type="button" onClick={() => open(r.id)} className={`${card} p-4 text-left cursor-pointer hover:border-maroon/40`}>
-              <div className="flex gap-3 items-center"><Avatar id={r.photo_id} name={r.full_name} size={46} /><div className="min-w-0"><p className="font-bold truncate">{r.full_name}</p><p className="text-xs text-ink/50">{r.code}</p></div></div>
+              <div className="flex gap-3 items-center"><Avatar id={r.photo_id} crop={r.photo_crop} name={r.full_name} size={46} /><div className="min-w-0"><p className="font-bold truncate">{r.full_name}</p><p className="text-xs text-ink/50">{r.code}</p></div></div>
               <p className="text-xs text-ink/60 mt-3 truncate">{r.designation || '—'} · {r.department || '—'}</p>
               <div className="flex gap-1.5 mt-2"><Badge>{r.status}</Badge><Badge>{r.today}</Badge></div>
             </button>
@@ -82,13 +84,25 @@ const EmployeeList = () => {
         </div>
       ) : (
         <div className={`${card} overflow-auto max-h-[65vh]`}>
-          <table className="w-full text-left text-[13px]">
-            <thead className="sticky top-0"><tr className="bg-[#F6F4F2]">{['', ...columns].map((c, i) => <th key={i} className="text-[12px] text-ink/55">{c}</th>)}</tr></thead>
+          <table className="w-full table-fixed min-w-[760px] text-left text-[13px]">
+            <thead className="sticky top-0 z-10"><tr className="bg-[#F6F4F2]">
+              {[['Employee', 'w-[23%]'], ['Department', 'w-[16%]'], ['Contact', 'w-[22%]'], ['Joined', 'w-[14%]'], ['Status', 'w-[14%]'], ['Actions', 'w-[11%] text-right']].map(([c, w]) => <th key={c} className={`text-[12px] text-ink/55 ${w}`}>{c}</th>)}
+            </tr></thead>
             <tbody className="divide-y divide-ink/6">
               {data.rows.map((r: any) => (
                 <tr key={r.id} onClick={() => open(r.id)} className="cursor-pointer">
-                  <td><Avatar id={r.photo_id} name={r.full_name} size={32} /></td>
-                  {values(r).map((v, i) => <td key={i} className="whitespace-nowrap">{i === 9 ? <Badge>{v}</Badge> : v}</td>)}
+                  <td><div className="flex items-center gap-2.5 min-w-0"><Avatar id={r.photo_id} crop={r.photo_crop} name={r.full_name} size={36} />
+                    <div className="min-w-0"><p className="font-bold truncate" title={r.full_name}>{r.full_name}</p><p className="text-[11px] text-ink/50">{r.code}</p></div></div></td>
+                  <td><p className="truncate" title={r.department || ''}>{r.department || '—'}</p><p className="text-[11px] text-ink/50 truncate" title={r.designation || ''}>{r.designation || 'No designation'}</p></td>
+                  <td><p className="truncate">{r.mobile || '—'}</p><p className="text-[11px] text-ink/50 truncate" title={r.email}>{r.email}</p></td>
+                  <td><p className="truncate">{dmy(r.joining_date)}</p><p className="text-[11px] text-ink/50 truncate" title={`${r.employment_type} · ${r.work_mode}`}>{r.employment_type} · {r.work_mode}</p></td>
+                  <td><Badge>{r.status}</Badge><p className="text-[11px] text-ink/50 mt-1 truncate">{r.today === '-' ? 'Not marked' : CODE_NAMES[r.today] || r.today} today</p></td>
+                  <td className="text-right" onClick={ev => ev.stopPropagation()}>
+                    <div className="inline-flex gap-1">
+                      {can('employees.edit') && <Button small kind="ghost" aria-label={`Edit ${r.full_name}`} title="Edit" onClick={() => go(`${base}/employees/${r.id}?edit=1`)}><Pencil size={14} /></Button>}
+                      {can('idcards.view') && <Button small kind="ghost" aria-label={`ID card of ${r.full_name}`} title="ID card" onClick={() => go(`${base}/employees/${r.id}?tab=ID card`)}><CreditCard size={14} /></Button>}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -120,8 +134,9 @@ const EmployeeDetail = ({ id }: { id: number }) => {
   const { can, base, lookups, options, departmentOptions } = staff;
   const go = useNavigate();
   const { run, confirm } = useFeedback();
-  const [tab, setTab] = useState('Overview');
-  const [edit, setEdit] = useState<'' | 'personal' | 'employment' | 'bank' | 'config' | 'password' | 'salary'>('');
+  const [search] = useSearchParams(); // the list opens a tab or the edit form directly
+  const [tab, setTab] = useState(search.get('tab') || 'Overview');
+  const [edit, setEdit] = useState<'' | 'all' | 'personal' | 'employment' | 'bank' | 'config' | 'password' | 'salary'>(search.has('edit') && can('employees.edit') ? 'all' : '');
   const state = useLoad<any>(() => hrm(`/admin/employees/${id}`), [id]);
   const e = state.data?.employee;
   const formValues: Values = e ? {
@@ -140,7 +155,7 @@ const EmployeeDetail = ({ id }: { id: number }) => {
         <div className="flex flex-col gap-3">
           <Button small kind="ghost" className="self-start" onClick={() => go(`${base}/employees`)}>← All employees</Button>
           <div className={`${card} p-5 flex flex-wrap items-center gap-4`}>
-            <Avatar id={emp.photo_id} name={emp.full_name} size={72} />
+            <Avatar id={emp.photo_id} crop={p.photoCrop?.photoId === emp.photo_id ? p.photoCrop : null} name={emp.full_name} size={72} />
             <div className="flex-1 min-w-48">
               <h2 className="text-xl font-bold">{emp.full_name}</h2>
               <p className="text-sm text-ink/55">{emp.code} · {name(lookups.designations, emp.designation_id) || 'No designation'} · {name(lookups.departments, emp.department_id) || 'No department'}</p>
@@ -149,6 +164,7 @@ const EmployeeDetail = ({ id }: { id: number }) => {
             <div className="flex flex-wrap gap-2">
               {can('idcards.view') && <Button small onClick={() => setTab('ID card')}>View ID card</Button>}
               {can('employees.edit') && <>
+                <Button small onClick={() => setEdit('all')}><Pencil size={13} />Edit employee</Button>
                 <Button small kind="ghost" onClick={() => setEdit('password')}>Reset password</Button>
                 <Button small kind="ghost" onClick={() => run(() => save({ status: emp.status === 'Inactive' ? 'Active' : 'Inactive', loginEnabled: emp.status === 'Inactive' }), 'Updated')}>{emp.status === 'Inactive' ? 'Activate' : 'Deactivate'}</Button>
               </>}
@@ -178,6 +194,10 @@ const EmployeeDetail = ({ id }: { id: number }) => {
           {tab === 'Activity' && <DataTable rows={data.activity} columns={[{ label: 'When', value: (a: any) => dateTime(a.at) }, { label: 'By', value: (a: any) => a.actor }, { label: 'Action', value: (a: any) => a.action }, { label: 'Reason', value: (a: any) => a.reason || '' }]} />}
           {tab === 'Access' && <Access employee={emp} reload={state.reload} />}
 
+          {edit === 'all' && <FormModal wide title="Edit employee" initial={formValues} onClose={() => setEdit('')} submit={v => save(v)} fields={[
+            { name: 'h_personal', label: 'Personal details', type: 'heading' }, ...personalFields(formValues).filter(f => !['fullName', 'sameAddress'].includes(f.name)),
+            { name: 'h_employment', label: 'Employment and login', type: 'heading' }, { name: 'username', label: 'Username', required: true }, ...employment, { name: 'loginEnabled', label: 'Login access enabled', type: 'checkbox' },
+          ]} />}
           {edit === 'personal' && <FormModal wide title="Personal details" fields={personalFields(formValues).filter(f => !['fullName', 'sameAddress'].includes(f.name))} initial={formValues} onClose={() => setEdit('')} submit={v => save(v)} />}
           {edit === 'employment' && <FormModal wide title="Employment details" fields={[{ name: 'username', label: 'Username', required: true }, ...employment, { name: 'loginEnabled', label: 'Login access enabled', type: 'checkbox' }]} initial={formValues} onClose={() => setEdit('')} submit={v => save(v)} />}
           {edit === 'bank' && <FormModal title="Bank details" fields={bankFields} initial={{ ...emp.bank, confirmAccountNumber: emp.bank.accountNumber }} onClose={() => setEdit('')} submit={v => save({ bank: v })} />}
