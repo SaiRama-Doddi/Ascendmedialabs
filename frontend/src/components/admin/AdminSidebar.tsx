@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Menu, X, LogOut, ExternalLink, LayoutDashboard, Briefcase, Sparkles, Mail, GraduationCap, User, Settings, Lock } from 'lucide-react';
+import { Menu, X, LogOut, ExternalLink, LayoutDashboard, Briefcase, Sparkles, Mail, GraduationCap, User, Settings, Lock, Users } from 'lucide-react';
 
 const GROUPS = [
   { label: 'Workspace', items: [{ id: 'overview', name: 'Overview', Icon: LayoutDashboard }] },
   { label: 'Website content', items: [{ id: 'projects', name: 'Projects', Icon: Briefcase }, { id: 'brands', name: 'Partner Brands', Icon: Sparkles }] },
   { label: 'People', items: [{ id: 'inquiries', name: 'Leads & Inquiries', Icon: Mail }, { id: 'edutech_reg', name: 'Registrations', Icon: GraduationCap }] },
-  { label: 'Business', items: [{ id: 'account', name: 'Accounts', Icon: User }, { id: 'settings', name: 'Settings', Icon: Settings }] },
+  { label: 'Business', items: [{ id: 'hrm', name: 'HRM', Icon: Users }, { id: 'account', name: 'Accounts', Icon: User }, { id: 'settings', name: 'Settings', Icon: Settings }] },
 ];
 
 export const PAGE_META: Record<string, { title: string; hint: string }> = {

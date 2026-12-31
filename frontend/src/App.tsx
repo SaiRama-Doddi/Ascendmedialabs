@@ -12,6 +12,9 @@ const Portfolio = lazy(() => import('./pages/Portfolio'));
 const Contact = lazy(() => import('./pages/Contact'));
 const AdminLogin = lazy(() => import('./pages/AdminLogin'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const HrmApp = lazy(() => import('./hrm/HrmApp'));
+const EmployeePortal = lazy(() => import('./hrm/portal/Portal'));
+const VerifyCard = lazy(() => import('./hrm/Verify'));
 import { motion, AnimatePresence } from 'motion/react';
 import FloatingActions from './components/FloatingActions';
 import RouteSeo from './components/RouteSeo';
@@ -42,7 +45,7 @@ const PageWrapper = ({ children }: { children: React.ReactNode }) => {
 
 function AppRoutes() {
   const location = useLocation();
-  const isAdminRoute = location.pathname.startsWith('/admin');
+  const isAdminRoute = /^\/(admin|employee|verify)(\/|$)/.test(location.pathname); // no website header or footer
 
   return (
     <>
@@ -64,6 +67,10 @@ function AppRoutes() {
               <Route path="/contact" element={<PageWrapper><Contact /></PageWrapper>} />
               <Route path="/admin/login" element={<PageWrapper><AdminLogin /></PageWrapper>} />
               <Route path="/admin" element={<PageWrapper><AdminDashboard /></PageWrapper>} />
+              <Route path="/admin/hrm/:tab?/:item?" element={<HrmApp />} />
+              <Route path="/employee/manage/:tab?/:item?" element={<HrmApp />} />
+              <Route path="/employee/:page?" element={<EmployeePortal />} />
+              <Route path="/verify/:token" element={<VerifyCard />} />
             </Routes>
           </AnimatePresence>
           </Suspense>

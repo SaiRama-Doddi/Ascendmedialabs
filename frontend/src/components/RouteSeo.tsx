@@ -55,6 +55,9 @@ const EDUTECH_HOME: Meta = STATIC['/edutech'];
 const resolve = (pathname: string): Meta | null => {
   const path = pathname.replace(/\/+$/, '') || '/';
 
+  if (path.startsWith('/employee') || path.startsWith('/verify')) {
+    return { title: `Employee Portal | ${BRAND}`, description: 'Private employee area.', noindex: true };
+  }
   if (path.startsWith('/admin')) {
     return { title: `Admin | ${BRAND}`, description: 'Private admin area.', noindex: true };
   }

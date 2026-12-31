@@ -6,6 +6,7 @@ import { getPool } from './db.js';
 import { authRoutes } from './auth.js';
 import { dataRoutes } from './data.js';
 import { importRoutes } from './import.js';
+import hrmRoutes from './hrm/index.js';
 
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'frontend', 'dist');
 
@@ -36,6 +37,7 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+app.use('/api/hrm', hrmRoutes); // has its own body parsing
 importRoutes(app); // takes the raw file, so it comes before the JSON parser
 app.use('/api', express.json({ limit: '2mb' }));
 authRoutes(app);

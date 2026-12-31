@@ -1149,7 +1149,14 @@ const AdminDashboard = () => {
     r.phone?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  // links from the HRM pages arrive as /admin?tab=...
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (user && tab) { handleSelectTab(tab); window.history.replaceState(null, '', '/admin'); }
+  }, [user]);
+
   const handleSelectTab = (id: string) => {
+    if (id === 'hrm') return navigate('/admin/hrm');
     if (id === 'account') {
       if (user?.email !== 'ascendmedialabsinfo@gmail.com') {
         alert('Access Denied. Only the primary administrator account (ascendmedialabsinfo@gmail.com) is eligible to view the Account section.');
