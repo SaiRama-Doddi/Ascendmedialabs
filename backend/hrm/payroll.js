@@ -18,8 +18,11 @@ export const saveSalary = async (req, employeeId, body, conn) => {
   const { data, error } = normaliseStructure(body);
   if (error) fail(error);
   // history is kept: a revision is a new row with its own effective date
-  if (await one('SELECT id FROM hrm_salaries WHERE employee_id = ? AND effective_from = ?', [employeeId, body.effectiveFrom], conn)) {
-    fail('A salary with this effective date already exists. Choose another date.', 409);
+  const same = await one('SELECT id, data FROM hrm_salaries WHERE employee_id = ? AND effective_from = ?', [employeeId, body.effectiveFrom], conn);
+  if (same && !body.replace) fail('A salary with this effective date already exists. Choose another date.', 409);
+  if (same) { // a correction from the edit form; the old figure stays in the audit log
+    await q('UPDATE hrm_salaries SET data = ?, created_at = ?, created_by = ? WHERE id = ?', [JSON.stringify(data), Date.now(), req.actor.name, same.id], conn);
+    return audit(req, 'salary.correction', 'employee', employeeId, { gross: json(same.data, {}).gross }, { effectiveFrom: body.effectiveFrom, gross: data.gross }, text(body.reason), conn);
   }
   await insert('hrm_salaries', { employee_id: employeeId, effective_from: body.effectiveFrom, data: JSON.stringify(data), created_at: Date.now(), created_by: req.actor.name }, conn);
   await audit(req, 'salary.revision', 'employee', employeeId, null, { effectiveFrom: body.effectiveFrom, gross: data.gross }, text(body.reason), conn);

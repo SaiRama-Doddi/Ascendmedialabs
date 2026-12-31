@@ -4,7 +4,7 @@ import { LayoutGrid, List as ListIcon, Plus, Pencil, CreditCard } from 'lucide-r
 import { hrm, upload, query, dmy, money, dateTime, today, CODE_NAMES } from '../api';
 import { Button, Badge, Load, useLoad, useFeedback, card, Empty, Skeleton, ErrorBox, ExportButtons, DataTable, FormModal, Field, Values } from '../ui';
 import { useStaff } from './context';
-import EmployeeForm, { personalFields, bankFields, salaryFields, salaryBody, useEmploymentFields, configFields, configBody, age } from './EmployeeForm';
+import EmployeeForm, { EditEmployee, personalFields, bankFields, salaryFields, salaryBody, useEmploymentFields, configFields, configBody, age } from './EmployeeForm';
 import { AttendanceMonth } from './Attendance';
 import IdCard from '../IdCard';
 import Photo from '../Photo';
@@ -134,7 +134,7 @@ const EmployeeDetail = ({ id }: { id: number }) => {
   const { can, base, lookups, options, departmentOptions } = staff;
   const go = useNavigate();
   const { run, confirm } = useFeedback();
-  const [search] = useSearchParams(); // the list opens a tab or the edit form directly
+  const [search, setSearch] = useSearchParams(); // the list opens a tab or the edit form directly
   const [tab, setTab] = useState(search.get('tab') || 'Overview');
   const [edit, setEdit] = useState<'' | 'all' | 'personal' | 'employment' | 'bank' | 'config' | 'password' | 'salary'>(search.has('edit') && can('employees.edit') ? 'all' : '');
   const state = useLoad<any>(() => hrm(`/admin/employees/${id}`), [id]);
@@ -151,6 +151,13 @@ const EmployeeDetail = ({ id }: { id: number }) => {
       const emp = data.employee;
       const p = emp.profile;
       const name = (list: any[], key: any) => list.find(x => x.id === key)?.name;
+      const closeEdit = () => { setEdit(''); setSearch({}, { replace: true }); state.reload(); };
+      if (edit === 'all') return (
+        <div className="flex flex-col gap-3">
+          <Button small kind="ghost" className="self-start" onClick={closeEdit}>← Back to profile</Button>
+          <EditEmployee employee={emp} onDone={closeEdit} documents={data.documents && <Documents id={id} rows={data.documents} reload={state.reload} />} />
+        </div>
+      );
       return (
         <div className="flex flex-col gap-3">
           <Button small kind="ghost" className="self-start" onClick={() => go(`${base}/employees`)}>← All employees</Button>
@@ -194,10 +201,6 @@ const EmployeeDetail = ({ id }: { id: number }) => {
           {tab === 'Activity' && <DataTable rows={data.activity} columns={[{ label: 'When', value: (a: any) => dateTime(a.at) }, { label: 'By', value: (a: any) => a.actor }, { label: 'Action', value: (a: any) => a.action }, { label: 'Reason', value: (a: any) => a.reason || '' }]} />}
           {tab === 'Access' && <Access employee={emp} reload={state.reload} />}
 
-          {edit === 'all' && <FormModal wide title="Edit employee" initial={formValues} onClose={() => setEdit('')} submit={v => save(v)} fields={[
-            { name: 'h_personal', label: 'Personal details', type: 'heading' }, ...personalFields(formValues).filter(f => !['fullName', 'sameAddress'].includes(f.name)),
-            { name: 'h_employment', label: 'Employment and login', type: 'heading' }, { name: 'username', label: 'Username', required: true }, ...employment, { name: 'loginEnabled', label: 'Login access enabled', type: 'checkbox' },
-          ]} />}
           {edit === 'personal' && <FormModal wide title="Personal details" fields={personalFields(formValues).filter(f => !['fullName', 'sameAddress'].includes(f.name))} initial={formValues} onClose={() => setEdit('')} submit={v => save(v)} />}
           {edit === 'employment' && <FormModal wide title="Employment details" fields={[{ name: 'username', label: 'Username', required: true }, ...employment, { name: 'loginEnabled', label: 'Login access enabled', type: 'checkbox' }]} initial={formValues} onClose={() => setEdit('')} submit={v => save(v)} />}
           {edit === 'bank' && <FormModal title="Bank details" fields={bankFields} initial={{ ...emp.bank, confirmAccountNumber: emp.bank.accountNumber }} onClose={() => setEdit('')} submit={v => save({ bank: v })} />}

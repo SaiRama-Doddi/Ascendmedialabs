@@ -1,8 +1,8 @@
-// Multi-step form for a new employee, also used (one step at a time) for editing.
+// Multi-step form used to create an employee and to edit one (same steps, filled with the saved data).
 import React, { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { hrm, upload, today } from '../api';
-import { Button, Fields, Field, Values, useFeedback, card } from '../ui';
+import { Button, Fields, Field, Values, useFeedback, useLoad, Load, card } from '../ui';
 import { useStaff } from './context';
 
 const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'];
@@ -80,20 +80,49 @@ const newPassword = () => {
 
 const STEPS = ['Personal', 'Employment', 'Login', 'Salary', 'Bank', 'Leave & attendance', 'Documents', 'Review'];
 
-const EmployeeForm = ({ onDone }: { onDone: (id?: number) => void }) => {
+// What the server holds, in the shape of the form
+const savedValues = (e: any, salary: any): Values => ({
+  ...e.profile, email: e.email, username: e.username, mobile: e.mobile, dob: e.dob, departmentId: e.department_id, designationId: e.designation_id, managerId: e.manager_id,
+  shiftId: e.shift_id, joiningDate: e.joining_date, lastWorkingDate: e.last_working_date, employmentType: e.employment_type, workMode: e.work_mode, status: e.status, loginEnabled: !!e.login_enabled,
+  sameAddress: !!e.profile.currentAddress && e.profile.currentAddress === e.profile.permanentAddress,
+  ...Object.fromEntries(bankFields.map(f => [f.name, e.bank?.[f.name] || ''])), confirmAccountNumber: e.bank?.accountNumber || '',
+  ...Object.fromEntries(Object.entries(e.config?.leave || {}).map(([k, x]) => [`leave_${k}`, x])), weeklyOffs: e.config?.weeklyOffs?.split(',').map(Number) || [],
+  effectiveFrom: salary?.effective_from || e.joining_date, paymentMethod: salary?.paymentMethod || 'Bank Transfer',
+  // special allowance is always "gross minus the rest", so it is left empty to be worked out again
+  ...Object.fromEntries(['gross', 'basic', 'hra', 'travel', 'medical', 'other', 'incentive', 'bonus'].map(k => [k, salary?.[k] || ''])),
+  ...Object.fromEntries(['pf', 'esi', 'pt', 'tds', 'otherDeduction'].flatMap(k => {
+    const d = salary?.deductions?.[k];
+    return [[`${k}Value`, d?.value || ''], [`${k}Type`, d?.type === 'percent' ? d.of : 'fixed']];
+  })),
+});
+const salaryKeys = salaryFields({}).filter(f => f.type !== 'heading').map(f => f.name);
+const bankKeys = bankFields.map(f => f.name);
+
+type Existing = { employee: any; salary?: any; documents?: React.ReactNode };
+
+export const EditEmployee = ({ employee, documents, onDone }: { employee: any; documents?: React.ReactNode; onDone: (id?: number) => void }) => {
+  const { can } = useStaff();
+  const state = useLoad<any>(() => (can('payroll.view') ? hrm(`/admin/payroll/salary/${employee.id}`) : Promise.resolve({ rows: [] })), [employee.id]);
+  return <Load state={state}>{d => <EmployeeForm existing={{ employee, salary: d.rows[d.rows.length - 1], documents }} onDone={onDone} />}</Load>;
+};
+
+const EmployeeForm = ({ onDone, existing }: { onDone: (id?: number) => void; existing?: Existing }) => {
   const { can, lookups, options, reloadLookups } = useStaff();
   const { run, toast } = useFeedback();
   const [step, setStep] = useState(0);
-  const [v, setValues] = useState<Values>({ country: 'India', employmentType: 'Full Time', workMode: 'Work From Office', status: 'Active', joiningDate: today(), effectiveFrom: today(), loginEnabled: true, paymentMethod: 'Bank Transfer' });
+  const emp = existing?.employee;
+  const [initial] = useState<Values>(() => (emp ? savedValues(emp, existing!.salary) : { country: 'India', employmentType: 'Full Time', workMode: 'Work From Office', status: 'Active', joiningDate: today(), effectiveFrom: today(), loginEnabled: true, paymentMethod: 'Bank Transfer' }));
+  const [v, setValues] = useState<Values>(initial);
   const [files, setFiles] = useState<{ kind: string; file: File }[]>([]);
   const [kind, setKind] = useState('Identity Proof');
   const [code, setCode] = useState({ value: '', ok: true, message: '' });
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const set = (n: string, x: any) => setValues(old => ({ ...old, [n]: x }));
-  const employment = useEmploymentFields(v);
+  const employment = useEmploymentFields(v, emp?.id);
+  const steps = emp ? STEPS.slice(0, 7) : STEPS; // editing needs no review step
 
-  useEffect(() => { hrm('/admin/employees/next-code').then(r => setCode({ value: r.code, ok: true, message: 'Suggested next ID' })).catch(() => {}); }, []);
+  useEffect(() => { if (!emp) hrm('/admin/employees/next-code').then(r => setCode({ value: r.code, ok: true, message: 'Suggested next ID' })).catch(() => {}); }, []);
   const checkCode = (value: string) => {
     const upper = value.toUpperCase();
     setCode({ value: upper, ok: false, message: 'Checking…' });
@@ -102,15 +131,36 @@ const EmployeeForm = ({ onDone }: { onDone: (id?: number) => void }) => {
 
   const stepFields: Field[][] = [
     personalFields(v), employment,
-    [{ name: 'username', label: 'Username / User ID', required: true }, { name: 'password', label: 'Password', type: 'password', reveal: show, required: true, hint: 'At least 8 characters with letters and numbers' },
-      { name: 'confirmPassword', label: 'Confirm password', type: 'password', reveal: show, required: true }, { name: 'loginEnabled', label: 'Login access enabled', type: 'checkbox' }],
+    [{ name: 'username', label: 'Username / User ID', required: true }, { name: 'password', label: emp ? 'New password' : 'Password', type: 'password', reveal: show, required: !emp, hint: emp ? 'Leave empty to keep the current password' : 'At least 8 characters with letters and numbers' },
+      { name: 'confirmPassword', label: emp ? 'Confirm new password' : 'Confirm password', type: 'password', reveal: show, required: !emp }, { name: 'loginEnabled', label: 'Login access enabled', type: 'checkbox' }],
     can('payroll.manage') ? salaryFields(v).map(f => (f.name === 'gross' || f.name === 'effectiveFrom' ? { ...f, required: false } : f)) : [],
-    bankFields, configFields(lookups.leaveTypes), [], [],
+    can('bank.view') || !emp ? bankFields : [], configFields(lookups.leaveTypes), [], [],
   ];
   const fields = stepFields[step];
 
+  const save = async () => {
+    if ((v.password || '') !== (v.confirmPassword || '')) return toast('Passwords do not match.', true);
+    if ((v.accountNumber || '') !== (v.confirmAccountNumber || '')) return toast('Account numbers do not match.', true);
+    const changed = (keys: string[]) => keys.some(k => String(v[k] ?? '') !== String(initial[k] ?? ''));
+    setBusy(true);
+    const ok = await run(async () => {
+      const url = `/admin/employees/${emp.id}`;
+      // parts that were not touched are left as they are
+      const { leave: _leave, weeklyOffs: _offs, ...otherConfig } = emp.config || {};
+      await hrm(url, 'PUT', { ...v, permanentAddress: v.sameAddress ? v.currentAddress : v.permanentAddress,
+        bank: changed(bankKeys) ? Object.fromEntries(bankKeys.map(k => [k, v[k] || ''])) : undefined,
+        config: JSON.stringify(configBody(v)) !== JSON.stringify(configBody(initial)) ? { ...otherConfig, ...configBody(v) } : undefined });
+      if (can('payroll.manage') && v.gross && changed(salaryKeys)) await hrm(`/admin/payroll/salary/${emp.id}`, 'POST', { ...salaryBody(v), replace: true });
+      if (v.password) await hrm(`${url}/reset-password`, 'POST', { password: v.password });
+      for (const f of files) await upload(`${url}/files?kind=${encodeURIComponent(f.kind)}`, f.file);
+    }, 'Saved');
+    setBusy(false);
+    if (ok) { reloadLookups(); onDone(emp.id); }
+  };
+
   const next = (e: React.FormEvent) => {
     e.preventDefault();
+    if (emp) return save();
     if (step === 1 && !code.ok) return toast(code.message || 'Please enter a valid Employee ID.', true);
     if (step === 2 && v.password !== v.confirmPassword) return toast('Passwords do not match.', true);
     if (step === 4 && (v.accountNumber || '') !== (v.confirmAccountNumber || '')) return toast('Account numbers do not match.', true);
@@ -134,31 +184,35 @@ const EmployeeForm = ({ onDone }: { onDone: (id?: number) => void }) => {
 
   return (
     <div className={`${card} p-5 max-w-4xl`}>
+      {emp && <h3 className="text-lg font-bold mb-3">Edit employee: {emp.full_name}</h3>}
       <ol className="flex flex-wrap gap-1.5 mb-5">
-        {STEPS.map((s, i) => <li key={s}><button type="button" disabled={i > step} onClick={() => setStep(i)} className={`rounded-full px-3 py-1 text-[12px] font-bold ${i === step ? 'bg-maroon text-white' : i < step ? 'bg-maroon/10 text-maroon cursor-pointer' : 'bg-stone-100 text-stone-400'}`}>{i + 1}. {s}</button></li>)}
+        {steps.map((s, i) => <li key={s}><button type="button" disabled={!emp && i > step} onClick={() => setStep(i)} className={`rounded-full px-3 py-1 text-[12px] font-bold ${i === step ? 'bg-maroon text-white' : emp || i < step ? 'bg-maroon/10 text-maroon cursor-pointer' : 'bg-stone-100 text-stone-400'}`}>{i + 1}. {s}</button></li>)}
       </ol>
       <form onSubmit={next} className="flex flex-col gap-4">
         {step === 1 && (
           <label className="flex flex-col gap-1 max-w-xs">
             <span className="text-[12px] font-semibold text-ink/60">Employee ID *</span>
-            <input value={code.value} onChange={e => checkCode(e.target.value)} className="px-3 py-2 text-sm uppercase" required />
-            <span role="status" className={`text-[12px] ${code.ok ? 'text-emerald-700' : 'text-red-600'}`}>{code.message}</span>
+            <input value={emp ? emp.code : code.value} disabled={!!emp} onChange={e => checkCode(e.target.value)} className="px-3 py-2 text-sm uppercase" required />
+            <span role="status" className={`text-[12px] ${emp || code.ok ? 'text-emerald-700' : 'text-red-600'}`}>{emp ? 'The Employee ID never changes' : code.message}</span>
           </label>
         )}
         {step === 2 && (
           <div className="flex flex-wrap gap-2">
             <Button small kind="ghost" onClick={() => { const p = newPassword(); setValues(o => ({ ...o, password: p, confirmPassword: p })); setShow(true); }}><RefreshCw size={13} />Generate secure password</Button>
-            <p className="text-xs text-ink/50 w-full">Login with Employee ID <b>{code.value}</b>, username or official email at <b>/employee</b>. This password is final for the employee; only an admin can reset it. Note it now, it cannot be shown later.</p>
+            <p className="text-xs text-ink/50 w-full">Login with Employee ID <b>{emp ? emp.code : code.value}</b>, username or official email at <b>/employee</b>. This password is final for the employee; only an admin can reset it. {emp ? 'The current password cannot be shown; setting a new one signs the employee out.' : 'Note it now, it cannot be shown later.'}</p>
           </div>
         )}
         {step === 3 && !can('payroll.manage') && <p className="text-sm text-ink/60">Salary is configured by the Payroll Manager.</p>}
+        {step === 3 && emp && can('payroll.manage') && <p className="text-xs text-ink/50">Keep the same "Effective from" date to correct the current salary. Choose a new date for an increment; the earlier salary stays in history.</p>}
         {fields.length > 0 && <Fields fields={fields} values={v} onChange={set} />}
         {step === 0 && (
           <label className="text-[12px] font-semibold text-ink/60">Profile photo
+            {emp?.photo_id && <img src={`/api/hrm/admin/files/${emp.photo_id}`} alt="Current photo" className="block mt-1 h-24 rounded-xl" />}
             <input type="file" accept=".jpg,.jpeg,.png" className="block mt-1 text-sm" onChange={e => { const file = e.target.files?.[0]; if (file) setFiles(f => [...f.filter(x => x.kind !== 'photo'), { kind: 'photo', file }]); }} />
           </label>
         )}
-        {step === 6 && (
+        {step === 6 && emp && (existing!.documents || <p className="text-sm text-ink/60">You do not have access to documents.</p>)}
+        {step === 6 && !emp && (
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <select value={kind} onChange={e => setKind(e.target.value)} className="px-3 py-2 text-sm">{options.documentKinds.map(k => <option key={k}>{k}</option>)}</select>
@@ -188,7 +242,12 @@ const EmployeeForm = ({ onDone }: { onDone: (id?: number) => void }) => {
         )}
         <div className="flex justify-between gap-2 pt-3 border-t border-ink/8">
           <Button kind="ghost" onClick={() => (step ? setStep(step - 1) : onDone())}>{step ? 'Back' : 'Cancel'}</Button>
-          {step < 7 ? <Button type="submit">Next</Button> : <Button disabled={busy} onClick={create}>{busy ? 'Creating…' : 'Create employee'}</Button>}
+          {emp ? (
+            <div className="flex gap-2">
+              {step < steps.length - 1 && <Button kind="ghost" onClick={() => setStep(step + 1)}>Next</Button>}
+              <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</Button>
+            </div>
+          ) : step < 7 ? <Button type="submit">Next</Button> : <Button disabled={busy} onClick={create}>{busy ? 'Creating…' : 'Create employee'}</Button>}
         </div>
       </form>
     </div>
