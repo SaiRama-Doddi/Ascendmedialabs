@@ -1,9 +1,8 @@
 // Node server for Hostinger.
-import 'dotenv/config';
-
-// Loaded after the settings above, so the modules can read them
-const { app } = await import('./app.js');
-const { getPool } = await import('./db.js');
+// No top-level await here: the host loads this file with require().
+import 'dotenv/config'; // must stay first, the other modules read these settings
+import { app } from './app.js';
+import { getPool } from './db.js';
 
 // Local development uses 3001 because the frontend dev server uses 3000
 const port = process.env.PORT || (process.env.npm_lifecycle_event === 'dev:backend' ? 3001 : 3000);
