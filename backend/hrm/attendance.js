@@ -4,6 +4,7 @@ import { allow, inScope, scopeSql } from './access.js';
 import { rawBody, saveUpload } from './files.js';
 import { loadContext, dayStatus, shiftFor, shiftTimes, calendarFor, summarise } from './calendar.js';
 import { q, one, insert, update, route, fail, need, text, isDate, isMonth, monthRange, istDate, istMinutes, atIst, addDays, toMinutes, json, audit, notify, transaction, dmy } from './util.js';
+import { cropFor } from './idcards.js';
 
 const MANUAL = ['P', 'A', 'HD', 'WFH', 'OD', 'H', 'WO', 'PL', 'SL', 'CL', 'LOP'];
 
@@ -143,7 +144,7 @@ adminRouter.get('/day', allow('attendance.view'), route(async req => {
   const employees = await teamEmployees(req.actor, req.query);
   const ctx = await loadContext(employees.map(e => e.id), date, date);
   // the day's status is dayCode, so it cannot overwrite the Employee ID
-  return { date, rows: employees.map(e => { const { code: dayCode, ...day } = dayStatus(ctx, e, date); return { ...day, dayCode, id: e.id, code: e.code, name: e.full_name, workMode: e.work_mode }; })
+  return { date, rows: employees.map(e => { const { code: dayCode, ...day } = dayStatus(ctx, e, date); return { ...day, dayCode, id: e.id, code: e.code, name: e.full_name, workMode: e.work_mode, photoId: e.photo_id, photoCrop: cropFor(json(e.profile, {}), e.photo_id) }; })
     .filter(r => r.employed) };
 }));
 
