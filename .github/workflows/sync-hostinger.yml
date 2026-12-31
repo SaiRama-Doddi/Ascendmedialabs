@@ -1,0 +1,58 @@
+name: Ascend Media Labs Auto Sync
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hostinger-sync
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Original Repository
+        uses: actions/checkout@v6
+        with:
+          path: source
+          persist-credentials: false
+
+      - name: Checkout Hostinger Repository
+        uses: actions/checkout@v6
+        with:
+          repository: Pandu1712/Ascendmedialabs
+          token: ${{ secrets.SYNC_TOKEN }}
+          ref: main
+          path: destination
+
+      - name: Sync Project Files
+        run: |
+          rsync -ac --delete \
+            --exclude='/.git/' \
+            --exclude='/.github/workflows/' \
+            --exclude='.env' \
+            --exclude='node_modules/' \
+            source/ destination/
+
+      - name: Push Changes Automatically
+        working-directory: destination
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "Already up to date"
+            exit 0
+          fi
+
+          git commit -m "Automatic sync from original repository"
+          git push origin HEAD:main
