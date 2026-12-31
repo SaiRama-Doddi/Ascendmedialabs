@@ -132,14 +132,27 @@ export const MyLeaves = ({ me }: { me: Me }) => {
   const [file, setFile] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const { run, confirm } = useFeedback();
+  const [dated, setDated] = useState<any>(null); // balances of the year the chosen date falls in
+  useEffect(() => {
+    let live = true;
+    setDated(null);
+    if (apply && v.from) hrm(`/me/leaves?date=${v.from}`).then(r => live && setDated(r)).catch(() => {});
+    return () => { live = false; };
+  }, [apply, v.from]);
+  useEffect(() => { // shows changes made by HR when the employee comes back to this tab
+    window.addEventListener('focus', state.reload);
+    return () => window.removeEventListener('focus', state.reload);
+  }, []);
   return (
     <Load state={state}>{d => {
-      const balance = d.balances.find((b: any) => String(b.typeId) === String(v.leaveTypeId));
+      const current = dated || d;
+      const choices = current.balances.filter((b: any) => !b.paid || b.credited || b.used || b.pending);
+      const balance = current.balances.find((b: any) => String(b.typeId) === String(v.leaveTypeId));
       const single = v.from && v.from === v.to;
       const days = v.from && v.to && v.to >= v.from ? (v.half && single ? 0.5 : (Date.parse(v.to) - Date.parse(v.from)) / 86400000 + 1) : 0;
       const fields: Field[] = [
         { name: 'name', label: 'Employee', disabled: true, placeholder: `${me.name} (${me.code})` },
-        { name: 'leaveTypeId', label: 'Leave type', type: 'select', required: true, options: d.balances.map((b: any) => [b.typeId, b.paid ? `${b.name} (${b.available} left)` : b.name]) },
+        { name: 'leaveTypeId', label: 'Leave type', type: 'select', required: true, options: choices.map((b: any) => [b.typeId, b.paid ? `${b.name} (${b.available} left in ${current.year})` : b.name]) },
         { name: 'from', label: 'From date', type: 'date', required: true }, { name: 'to', label: 'To date', type: 'date', required: true },
         ...(single ? [{ name: 'half', label: 'Duration', type: 'select', options: [['first', 'Half day - first half'], ['second', 'Half day - second half']], hint: 'Leave empty for a full day' } as Field] : []),
         { name: 'reason', label: 'Reason', type: 'textarea', required: true },

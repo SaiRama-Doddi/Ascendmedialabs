@@ -6,7 +6,7 @@ import { cardData, cropFor } from './idcards.js';
 import { publishedFor, notificationList, markRead } from './comms.js';
 import { holidayApplies } from './calendar.js';
 import { todayFor, selfRouter as attendance } from './attendance.js';
-import { selfRouter as leave, balances, leaveYear } from './leave.js';
+import { selfRouter as leave, currentBalances } from './leave.js';
 import { selfRouter as payslips } from './payroll.js';
 import { q, one, update, route, fail, text, json, istDate, audit } from './util.js';
 
@@ -21,7 +21,7 @@ router.get('/home', route(async req => {
   return {
     employee: { id: e.id, code: e.code, name: e.full_name, photoId: e.photo_id, photoCrop: cropFor(json(e.profile, {}), e.photo_id), ...names },
     today: await todayFor(e),
-    balances: await balances(e, await leaveYear(today)),
+    balances: await currentBalances(e),
     pendingLeaves: (await one(`SELECT COUNT(*) AS n FROM hrm_leaves WHERE employee_id = ? AND status = 'Pending'`, [e.id])).n,
     holidays: (await holidaysFor(e, today.slice(0, 4))).filter(h => h.date >= today).slice(0, 4),
     announcements: (await publishedFor(e)).slice(0, 3),

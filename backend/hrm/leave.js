@@ -38,11 +38,12 @@ const addLedger = (employeeId, typeId, year, kind, days, ref, note, by, conn) =>
 // Yearly allocation, monthly accrual and carry forward. Safe to run any number of times.
 // The yearly allocation follows the current policy; adjustments made by an admin are separate entries and stay.
 // For a coming year only the yearly allocation is credited: accrual and carry forward are not known yet.
-export const creditLeaves = async (date = istDate()) => {
+export const creditLeaves = async (date = istDate(), onlyId = 0) => {
   const year = await leaveYear(date);
   const month = date.slice(0, 7);
-  const future = year > await leaveYear(istDate());
-  const employees = await q(`SELECT * FROM hrm_employees WHERE archived = 0 AND status IN ('Active','Probation','Notice Period') AND joining_date <= ?`, [date]);
+  const today = istDate();
+  const future = year > await leaveYear(today);
+  const employees = await q(`SELECT * FROM hrm_employees WHERE archived = 0 AND status IN ('Active','Probation','Notice Period') AND joining_date <= ?${onlyId ? ' AND id = ?' : ''}`, onlyId ? [date, onlyId] : [date]);
   const types = await q('SELECT * FROM hrm_leave_types WHERE active = 1');
   let added = 0;
   for (const e of employees) {
@@ -51,11 +52,14 @@ export const creditLeaves = async (date = istDate()) => {
       if (t.employment_types && !t.employment_types.split(',').includes(e.employment_type)) continue;
       const override = overrides[t.code];
       const annual = override === undefined || override === '' ? Number(t.annual_days) : Number(override);
+      const ref = `alloc:${e.id}:${t.id}:${year}`;
       let r;
       if (Number(t.monthly_accrual) > 0 && (override === undefined || override === '')) {
-        if (!future) r = await addLedger(e.id, t.id, year, 'accrual', t.monthly_accrual, `accrual:${e.id}:${t.id}:${month}`, month, 'system');
+        // a type earns either month by month or once a year, never both
+        await q('DELETE FROM hrm_leave_ledger WHERE ref = ?', [ref]);
+        if (!future && e.joining_date <= today) r = await addLedger(e.id, t.id, year, 'accrual', t.monthly_accrual, `accrual:${e.id}:${t.id}:${month}`, month, 'system');
       } else {
-        const ref = `alloc:${e.id}:${t.id}:${year}`;
+        if (Number(t.monthly_accrual) > 0) await q(`DELETE FROM hrm_leave_ledger WHERE employee_id = ? AND leave_type_id = ? AND year = ? AND kind = 'accrual'`, [e.id, t.id, year]);
         if (annual > 0) await addLedger(e.id, t.id, year, 'allocation', annual, ref, `Year ${year}`, 'system');
         r = await q('UPDATE hrm_leave_ledger SET days = ? WHERE ref = ? AND days <> ?', [annual, ref, annual]);
       }
@@ -68,6 +72,26 @@ export const creditLeaves = async (date = istDate()) => {
     }
   }
   return added;
+};
+
+// The year to show: the current one, or the first year of an employee who has not joined yet
+export const balanceYear = emp => leaveYear(emp.joining_date > istDate() ? emp.joining_date : istDate());
+
+// Bring one employee's credits up to date before they are read, so balances never wait for the daily job
+export const creditFor = async (emp, year) => {
+  const current = await leaveYear(istDate());
+  if (year < current || year > current + 1) return;
+  let date = emp.joining_date > istDate() ? emp.joining_date : istDate();
+  const first = await leaveYear(date);
+  if (first > year) return; // joins after that year
+  if (first < year) date = `${year}-04-01`; // inside the year for both calendar and financial cycles
+  await creditLeaves(date, emp.id);
+};
+
+export const currentBalances = async (emp, year) => {
+  const y = year || await balanceYear(emp);
+  await creditFor(emp, y);
+  return balances(emp, y);
 };
 
 const apply = async (req, emp, body) => {
@@ -88,8 +112,7 @@ const apply = async (req, emp, body) => {
   const file = body.fileId && await one('SELECT id FROM hrm_files WHERE id = ? AND employee_id = ?', [body.fileId, emp.id]);
   if (type.document_required && !file) fail('A supporting document is required for this leave type.');
 
-  // leave for next year can be requested before the yearly job has run
-  if (year > await leaveYear(istDate())) await creditLeaves(from);
+  await creditFor(emp, year);
 
   return transaction(async conn => {
     await q('SELECT id FROM hrm_employees WHERE id = ? FOR UPDATE', [emp.id], conn); // one request at a time per employee
@@ -189,8 +212,8 @@ adminRouter.get('/', allow('leave.view'), route(async req => {
 adminRouter.get('/balances/:employeeId', allow('leave.view'), route(async req => {
   inScope(req.actor, req.params.employeeId);
   const emp = (await one('SELECT * FROM hrm_employees WHERE id = ?', [req.params.employeeId])) || fail('Employee not found.', 404);
-  const year = Number(req.query.year) || await leaveYear(istDate());
-  return { year, rows: await balances(emp, year) };
+  const year = Number(req.query.year) || await balanceYear(emp);
+  return { year, rows: await currentBalances(emp, year) };
 }));
 
 adminRouter.post('/adjust', allow('leave.manage'), route(async req => {
@@ -213,8 +236,9 @@ adminRouter.post('/:id/decide', route(async req => {
 
 export const selfRouter = express.Router();
 selfRouter.get('/', route(async req => {
-  const year = await leaveYear(istDate());
-  return { year, balances: await balances(req.emp, year), rows: shape(await q(`${listSql} WHERE l.employee_id = ? ORDER BY l.id DESC LIMIT 200`, [req.emp.id])) };
+  // ?date= gives the balances of the leave year that date falls in
+  const year = isDate(req.query.date) ? await leaveYear(req.query.date) : await balanceYear(req.emp);
+  return { year, balances: await currentBalances(req.emp, year), rows: shape(await q(`${listSql} WHERE l.employee_id = ? ORDER BY l.id DESC LIMIT 200`, [req.emp.id])) };
 }));
 selfRouter.post('/', route(req => apply(req, req.emp, req.body || {})));
 selfRouter.post('/document', rawBody, route(req => saveUpload(req, { employeeId: req.emp.id, kind: 'evidence' })));
