@@ -88,6 +88,11 @@ const columns = async (body, old) => {
     status: oneOf(pick('status', 'status') || 'Active', STATUSES, 'employment status'),
     login_enabled: pick('loginEnabled', 'login_enabled') === false || pick('loginEnabled', 'login_enabled') === 0 ? 0 : 1,
   };
+  // dates are checked when they are entered or changed, so an older record can still be edited
+  const changed = column => data[column] && data[column] !== old?.[column];
+  if (changed('dob') && data.dob > istDate()) fail('Date of birth cannot be a future date.');
+  if (changed('joining_date') && data.joining_date > istDate()) fail('Date of joining cannot be a future date.');
+  if ((changed('last_working_date') || changed('joining_date')) && data.last_working_date && data.last_working_date < data.joining_date) fail('Last working date cannot be before the joining date.');
   if (!/^[a-z0-9._-]{3,60}$/.test(data.username)) fail('Username: 3 or more letters, numbers, dot, dash or underscore.');
   if (body.bank) {
     const bank = json(old?.bank, {});

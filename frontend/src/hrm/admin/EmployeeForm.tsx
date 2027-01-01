@@ -1,7 +1,7 @@
 // Multi-step form used to create an employee and to edit one (same steps, filled with the saved data).
 import React, { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { hrm, upload, today } from '../api';
+import { hrm, upload, today, dmy } from '../api';
 import { Button, Fields, Field, Values, useFeedback, useLoad, Load, card } from '../ui';
 import { useStaff } from './context';
 
@@ -11,7 +11,7 @@ export const age = (dob?: string) => (dob ? Math.floor((Date.parse(today()) - Da
 export const personalFields = (v: Values): Field[] => [
   { name: 'firstName', label: 'First name', required: true }, { name: 'middleName', label: 'Middle name' }, { name: 'lastName', label: 'Last name', required: true },
   { name: 'fullName', label: 'Full name (automatic)', disabled: true, placeholder: [v.firstName, v.middleName, v.lastName].filter(Boolean).join(' ') },
-  { name: 'dob', label: 'Date of birth', type: 'date', hint: v.dob ? `Age: ${age(v.dob)}` : undefined }, { name: 'gender', label: 'Gender', type: 'select', options: ['Male', 'Female', 'Other', 'Prefer not to say'] },
+  { name: 'dob', label: 'Date of birth', type: 'date', min: '1940-01-01', max: today(), hint: v.dob ? `Age: ${age(v.dob)}` : undefined }, { name: 'gender', label: 'Gender', type: 'select', options: ['Male', 'Female', 'Other', 'Prefer not to say'] },
   { name: 'bloodGroup', label: 'Blood group', type: 'select', options: BLOOD }, { name: 'personalEmail', label: 'Personal email', type: 'email' },
   { name: 'mobile', label: 'Mobile number', required: true }, { name: 'altMobile', label: 'Alternate mobile' },
   { name: 'emergencyName', label: 'Emergency contact name' }, { name: 'emergencyNumber', label: 'Emergency contact number' }, { name: 'emergencyRelation', label: 'Relationship' },
@@ -50,22 +50,24 @@ export const useEmploymentFields = (v: Values, selfId?: number): Field[] => {
     { name: 'departmentId', label: 'Department', type: 'select', options: departmentOptions },
     { name: 'designationId', label: 'Designation', type: 'select', options: lookups.designations.filter(d => d.active && (!d.department_id || !v.departmentId || String(d.department_id) === String(v.departmentId))).map(d => [d.id, d.name]) },
     { name: 'managerId', label: 'Reporting manager', type: 'select', hint: employeeOptions.some(([id]) => id !== selfId) ? undefined : 'Leave empty for now: there are no other employees yet', options: employeeOptions.filter(([id]) => id !== selfId) },
-    { name: 'joiningDate', label: 'Date of joining', type: 'date', required: true },
+    { name: 'joiningDate', label: 'Date of joining', type: 'date', required: true, max: today(), hint: v.joiningDate ? dmy(v.joiningDate) : undefined },
     { name: 'employmentType', label: 'Employment type', type: 'select', options: options.employmentTypes },
     { name: 'workMode', label: 'Work mode', type: 'select', options: options.workModes },
     { name: 'shiftId', label: 'Assigned shift', type: 'select', options: lookups.shifts.filter(s => s.active).map(s => [s.id, `${s.name} (${s.start_time}–${s.end_time})`]) },
     { name: 'officeLocation', label: 'Office location' }, { name: 'probationMonths', label: 'Probation period (months)', type: 'number' },
-    { name: 'probationEnd', label: 'Probation end date', type: 'date' }, { name: 'confirmationDate', label: 'Confirmation date', type: 'date' },
+    { name: 'probationEnd', label: 'Probation end date', type: 'date', min: v.joiningDate }, { name: 'confirmationDate', label: 'Confirmation date', type: 'date', min: v.joiningDate },
     { name: 'status', label: 'Employment status', type: 'select', options: options.statuses },
-    { name: 'lastWorkingDate', label: 'Last working date', type: 'date' }, { name: 'remarks', label: 'Remarks', type: 'textarea' },
+    { name: 'lastWorkingDate', label: 'Last working date', type: 'date', min: v.joiningDate }, { name: 'remarks', label: 'Remarks', type: 'textarea' },
   ];
 };
 
-export const configFields = (leaveTypes: any[]): Field[] => [
-  { name: 'h1', label: 'Leave days per year (empty = company default)', type: 'heading' },
-  ...leaveTypes.filter(t => t.paid).map(t => ({ name: `leave_${t.code}`, label: t.name, type: 'number', placeholder: `Default ${Number(t.annual_days)}` }) as Field),
+export const configFields = (leaveTypes: any[], offs: any[] = []): Field[] => [
+  { name: 'h1', label: 'Leave days PER MONTH (unused days carry forward to the next month; empty = company policy)', type: 'heading' },
+  ...leaveTypes.filter(t => t.paid).map(t => ({ name: `leave_${t.code}`, label: `${t.name} (per month)`, type: 'number',
+    placeholder: Number(t.monthly_accrual) ? `Company: ${Number(t.monthly_accrual)} per month` : `Company: ${Number(t.annual_days)} per year` }) as Field),
   { name: 'h2', label: 'Attendance', type: 'heading' },
-  { name: 'weeklyOffs', label: 'Weekly off days (only to override the shift)', type: 'multi', options: [[0, 'Sunday'], [1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday']] },
+  { name: 'weeklyOffs', label: 'Weekly holidays: tick only the days OFF (empty = as in the shift)', type: 'multi',
+    hint: offs.length > 2 ? `Warning: ${offs.length} days are ticked as holidays, so only ${7 - offs.length} working day(s) remain in a week.` : 'Ticked days are holidays, not working days.', options: [[0, 'Sunday'], [1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday']] },
 ];
 export const configBody = (v: Values) => ({
   leave: Object.fromEntries(Object.entries(v).filter(([k, x]) => k.startsWith('leave_') && x !== '').map(([k, x]) => [k.slice(6), Number(x)])),
@@ -134,7 +136,7 @@ const EmployeeForm = ({ onDone, existing }: { onDone: (id?: number) => void; exi
     [{ name: 'username', label: 'Username / User ID', required: true }, { name: 'password', label: emp ? 'New password' : 'Password', type: 'password', reveal: show, required: !emp, hint: emp ? 'Leave empty to keep the current password' : 'At least 8 characters with letters and numbers' },
       { name: 'confirmPassword', label: emp ? 'Confirm new password' : 'Confirm password', type: 'password', reveal: show, required: !emp }, { name: 'loginEnabled', label: 'Login access enabled', type: 'checkbox' }],
     can('payroll.manage') ? salaryFields(v).map(f => (f.name === 'gross' || f.name === 'effectiveFrom' ? { ...f, required: false } : f)) : [],
-    can('bank.view') || !emp ? bankFields : [], configFields(lookups.leaveTypes), [], [],
+    can('bank.view') || !emp ? bankFields : [], configFields(lookups.leaveTypes, v.weeklyOffs), [], [],
   ];
   const fields = stepFields[step];
 

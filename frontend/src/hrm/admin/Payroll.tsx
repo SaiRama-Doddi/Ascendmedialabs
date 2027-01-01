@@ -1,6 +1,6 @@
 // "Salary Calculation" (run and inspect) and "Payroll" (approve, finalize, pay) share this screen.
 import React, { useState } from 'react';
-import { hrm, upload, query, money, dmy, hm, thisMonth, today, monthName } from '../api';
+import { hrm, upload, query, money, dmy, hm, thisMonth, today, monthName, upTo } from '../api';
 import { Button, Badge, Load, useLoad, useFeedback, DataTable, FormModal, Modal, StatCard, card } from '../ui';
 import { useStaff } from './context';
 
@@ -70,7 +70,7 @@ const Payroll = ({ mode }: { mode: 'calculate' | 'payroll' }) => {
   return (
     <div className="flex flex-col gap-3">
       <div className={`${card} p-3 flex flex-wrap items-center gap-2`}>
-        <input type="month" aria-label="Salary month" value={month} onChange={e => { if (e.target.value) { setMonth(e.target.value); setPicked([]); } }} className="px-3 py-1.5 text-sm" />
+        <input type="month" aria-label="Salary month" value={month} max={thisMonth()} onChange={e => { if (e.target.value) { setMonth(upTo(e.target.value, thisMonth())); setPicked([]); } }} className="px-3 py-1.5 text-sm" />
         <select aria-label="Department" value={department} onChange={e => setDepartment(e.target.value)} className="px-2 py-1.5 text-sm"><option value="">All departments</option>{departmentOptions.map(([i, n]) => <option key={i} value={i}>{n}</option>)}</select>
         <select aria-label="Employee" value={employee} onChange={e => setEmployee(e.target.value)} className="px-2 py-1.5 text-sm"><option value="">All employees</option>{employeeOptions.map(([i, n]) => <option key={i} value={i}>{n}</option>)}</select>
         {settings.data && <span className="text-xs text-ink/50">Method: {settings.data.settings.payroll.divisor} (change in Settings)</span>}
@@ -119,7 +119,7 @@ const Payroll = ({ mode }: { mode: 'calculate' | 'payroll' }) => {
         { name: 'amount', label: 'Amount (₹)', type: 'number', required: true }, { name: 'note', label: 'Note', full: true },
       ]} onClose={() => setAdjust(null)} submit={async v => { await hrm('/admin/payroll/adjustments', 'POST', { ...v, employeeId: adjust.employeeId, month }); state.reload(); }} />}
       {pay && <FormModal title={`Record payment · ${pay.data.employee.name}`} label="Record payment" fields={[
-        { name: 'amount', label: `Amount paid (remaining ${money(pay.net - pay.paid)})`, type: 'number', required: true }, { name: 'date', label: 'Payment date', type: 'date', required: true },
+        { name: 'amount', label: `Amount paid (remaining ${money(pay.net - pay.paid)})`, type: 'number', required: true }, { name: 'date', label: 'Payment date', type: 'date', required: true, max: today() },
         { name: 'method', label: 'Method', type: 'select', options: ['Bank Transfer', 'UPI', 'Cash', 'Cheque', 'Other'], required: true }, { name: 'reference', label: 'Transaction reference' }, { name: 'remarks', label: 'Remarks', full: true },
       ]} initial={{ amount: Math.round((pay.net - pay.paid) * 100) / 100, date: today(), method: pay.data.paymentMethod }} onClose={() => setPay(null)}
         submit={async v => { await hrm(`/admin/payroll/${pay.id}/payments`, 'POST', { ...v, requestKey: pay.requestKey, fileId: proof }); state.reload(); }}>

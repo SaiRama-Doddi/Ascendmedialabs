@@ -47,3 +47,11 @@ export const CODE_COLORS: Record<string, string> = { P: 'bg-emerald-100 text-eme
   WFH: 'bg-sky-100 text-sky-800', H: 'bg-violet-100 text-violet-800', WO: 'bg-stone-200 text-stone-600', MC: 'bg-amber-100 text-amber-800',
   PR: 'bg-amber-100 text-amber-800', '-': 'bg-white text-stone-400' };
 export const codeColor = (code: string) => CODE_COLORS[code] || 'bg-pink-100 text-pink-800';
+
+// How a late start stands: made up by staying on, still possible to make up, or missed
+export const LATE_TONE = { covered: 'bg-emerald-50 text-emerald-800', open: 'bg-amber-50 text-amber-800', short: 'bg-red-50 text-red-700' };
+export const lateNote = (d: any) => (d.lateState === 'covered' ? `Late ${d.late} min · covered, worked till ${time(d.lastOut)}`
+  : d.lateState === 'open' ? `Late ${d.late} min · covered if working till ${time(d.coverBy)}`
+    : `Late ${d.late} min · not covered (needed to work till ${time(d.coverBy)})`);
+// keeps a typed date or month from going past the limit
+export const upTo = (value: string, limit: string = today()) => (value > limit ? limit : value);

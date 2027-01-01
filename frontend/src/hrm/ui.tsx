@@ -110,7 +110,7 @@ export const Modal = ({ title, onClose, children, wide, z = 'z-50' }: { title: s
 // Forms are described as a list of fields
 export type Field = {
   name: string; label: string; type?: 'text' | 'email' | 'password' | 'number' | 'date' | 'time' | 'month' | 'select' | 'textarea' | 'checkbox' | 'multi' | 'heading';
-  options?: (string | [string | number, string])[]; required?: boolean; full?: boolean; hint?: string; disabled?: boolean; placeholder?: string; reveal?: boolean;
+  options?: (string | [string | number, string])[]; required?: boolean; full?: boolean; hint?: string; disabled?: boolean; placeholder?: string; reveal?: boolean; min?: string; max?: string;
 };
 export type Values = Record<string, any>;
 
@@ -159,8 +159,10 @@ export const Fields = ({ fields, values, onChange }: { fields: Field[]; values: 
           ) : f.type === 'password' ? (
             <PasswordInput {...common} reveal={f.reveal} value={value} onChange={e => onChange(f.name, e.target.value)} />
           ) : (
-            <input {...common} type={f.type || 'text'} step={f.type === 'number' ? 'any' : undefined} value={value} onChange={e => onChange(f.name, e.target.value)} autoComplete="off" />
+            <input {...common} min={f.min} max={f.max} type={f.type || 'text'} step={f.type === 'number' ? 'any' : undefined} value={value} onChange={e => onChange(f.name, e.target.value)} autoComplete="off" />
           )}
+          {f.type === 'date' && value && f.max && value > f.max && <span className="text-[11px] font-semibold text-red-600">{f.label} cannot be after {f.max.split('-').reverse().join('-')}.</span>}
+          {f.type === 'date' && value && f.min && value < f.min && <span className="text-[11px] font-semibold text-red-600">{f.label} cannot be before {f.min.split('-').reverse().join('-')}.</span>}
           {f.hint && <span className="text-[11px] text-ink/45">{f.hint}</span>}
         </label>
       );

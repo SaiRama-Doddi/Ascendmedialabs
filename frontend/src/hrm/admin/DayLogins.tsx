@@ -1,7 +1,7 @@
 // Login History > Day view: one card per employee with the day's times, and the details in a popup.
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { hrm, query, dmy, time, hm, today, thisMonth, CODE_NAMES } from '../api';
+import { hrm, query, dmy, time, hm, today, thisMonth, CODE_NAMES, upTo } from '../api';
 import { Button, Badge, Load, useLoad, useFeedback, DataTable, Modal, ExportButtons, Empty, card } from '../ui';
 import { Avatar } from './Employees';
 import { useStaff } from './context';
@@ -75,14 +75,14 @@ export default function DayLogins() {
         {mode === 'day' ? (
           <div className="flex items-center gap-1">
             <Button small kind="ghost" aria-label="Previous day" onClick={() => setFrom(shift(from, -1))}><ChevronLeft size={14} /></Button>
-            <input type="date" aria-label="Date" value={from} max={today()} onChange={e => e.target.value && setFrom(e.target.value)} className="px-2 py-1.5 text-sm" />
+            <input type="date" aria-label="Date" value={from} max={today()} onChange={e => e.target.value && setFrom(upTo(e.target.value))} className="px-2 py-1.5 text-sm" />
             <Button small kind="ghost" aria-label="Next day" disabled={from >= today()} onClick={() => setFrom(shift(from, 1))}><ChevronRight size={14} /></Button>
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <input type="date" aria-label="From date" value={from} max={to} onChange={e => e.target.value && setFrom(e.target.value)} className="px-2 py-1.5 text-sm" />
+            <input type="date" aria-label="From date" value={from} max={to} onChange={e => e.target.value && setFrom(upTo(e.target.value))} className="px-2 py-1.5 text-sm" />
             <span className="text-xs text-ink/45">to</span>
-            <input type="date" aria-label="To date" value={to} min={from} max={today()} onChange={e => e.target.value && setTo(e.target.value)} className="px-2 py-1.5 text-sm" />
+            <input type="date" aria-label="To date" value={to} min={from} max={today()} onChange={e => e.target.value && setTo(upTo(e.target.value))} className="px-2 py-1.5 text-sm" />
           </div>
         )}
         {quick.map(([label, m, f, t]) => <Button key={label} small kind={mode === m && from === f && end === t ? 'primary' : 'ghost'} onClick={() => pick(m, f, t)}>{label}</Button>)}

@@ -81,7 +81,7 @@ export const liveMonth = async (emp, month) => {
     lateCount: sofar.lateCount, earlyCount: sofar.earlyCount, lopDays: sofar.lopDays,
     trackFrom: (await getSettings()).attendance.trackFrom,
     rules: payroll,
-    days: passed.map(d => ({ date: d.date, code: d.code, firstIn: d.firstIn, lastOut: d.lastOut, worked: d.worked, late: d.lateMark, early: d.earlyMark,
+    days: passed.map(d => ({ date: d.date, code: d.code, firstIn: d.firstIn, lastOut: d.lastOut, worked: d.worked, late: d.lateMark, lateCovered: d.lateState === 'covered' ? d.late : 0, early: d.earlyMark,
       cut: Math.round((sofar.dayUnits[d.date] || 0) * full.dailyRate * 100) / 100 })),
   };
 };
@@ -166,6 +166,7 @@ adminRouter.post('/advances', manage, route(async req => {
   const b = req.body || {};
   need(b, { employeeId: 'Employee', date: 'Date', amount: 'Amount', installment: 'Monthly recovery' });
   if (!isDate(b.date) || !(Number(b.amount) > 0) || !(Number(b.installment) > 0)) fail('Enter a valid date and amounts.');
+  if (b.date > istDate()) fail('Advance date cannot be a future date.');
   await insert('hrm_advances', { employee_id: b.employeeId, date: b.date, amount: num(b.amount), installment: num(b.installment), note: text(b.note, 300) });
   await audit(req, 'salary.advance', 'employee', b.employeeId, null, { amount: b.amount });
   return { ok: true };
@@ -229,6 +230,7 @@ adminRouter.post('/:id/payments', manage, route(async req => {
   const b = req.body || {};
   need(b, { amount: 'Amount', date: 'Payment date', method: 'Payment method', requestKey: 'Request key' });
   if (!isDate(b.date)) fail('Choose a valid payment date.');
+  if (b.date > istDate()) fail('Payment date cannot be a future date.');
   const amount = paise(b.amount);
   if (!(amount > 0)) fail('Amount must be more than zero.');
   return transaction(async conn => {

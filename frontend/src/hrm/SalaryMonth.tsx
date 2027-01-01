@@ -33,7 +33,7 @@ export default function SalaryMonth({ data }: { data: { live: any; payroll: any 
       <DataTable search={false} pageSize={31} exportAs={`Salary days ${m.month}`} empty="No days counted yet." rows={[...m.days].reverse()} columns={[
         { label: 'Date', value: (d: any) => dmy(d.date) }, { label: 'Status', value: (d: any) => CODE_NAMES[d.code] || (d.code === '-' ? 'Not tracked' : d.code) },
         { label: 'Check in', value: (d: any) => time(d.firstIn) }, { label: 'Check out', value: (d: any) => time(d.lastOut) }, { label: 'Worked', value: (d: any) => hm(d.worked) },
-        { label: 'Late (min)', value: (d: any) => d.late || '' }, { label: 'Early (min)', value: (d: any) => d.early || '' }, { label: 'Day cut', value: (d: any) => (d.cut ? money(d.cut) : '') }]} />
+        { label: 'Late (min)', value: (d: any) => d.late || (d.lateCovered ? `${d.lateCovered} covered` : '') }, { label: 'Early (min)', value: (d: any) => d.early || '' }, { label: 'Day cut', value: (d: any) => (d.cut ? money(d.cut) : '') }]} />
     </div>
   );
 }

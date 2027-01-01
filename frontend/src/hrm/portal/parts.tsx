@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Play, Square, Coffee } from 'lucide-react';
-import { hrm, time, hm, CODE_NAMES } from '../api';
+import { hrm, time, hm, CODE_NAMES, lateNote, LATE_TONE } from '../api';
 import { useFeedback, card } from '../ui';
 
 export const Section = ({ title, to, link = 'View all', className = '', children }: { title: string; to?: string; link?: string; className?: string; children: React.ReactNode }) => (
@@ -26,7 +26,7 @@ export const Ring = ({ value, total, size = 76, children }: { value: number; tot
 };
 
 export const LeaveRings = ({ balances }: { balances: any[] }) => {
-  const list = balances.filter(b => b.paid && (b.credited || b.used));
+  const list = balances.filter(b => b.paid && (b.perMonth || b.credited || b.used));
   if (!list.length) return <p className="text-sm text-ink/45">No leave has been allotted yet. Please contact HR.</p>;
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -35,6 +35,7 @@ export const LeaveRings = ({ balances }: { balances: any[] }) => {
           <Ring value={b.available} total={b.credited}><b className="text-xl">{b.available}</b><span className="text-[10px] text-ink/45">of {b.credited}</span></Ring>
           <p className="text-[12px] font-bold">{b.name}</p>
           <p className="text-[11px] text-ink/50">Used {b.used}{b.pending ? ` · Pending ${b.pending}` : ''}</p>
+          {!!b.perMonth && <p className="text-[10px] text-ink/45">{b.perMonth} per month · unused carry forward</p>}
         </div>
       ))}
     </div>
@@ -82,6 +83,7 @@ export const AttendanceCard = ({ initial, onChange }: { initial: any; onChange?:
         <Item k="Check in" v={time(first)} /><Item k="Check out" v={time(lastOut)} /><Item k="Expected check out" v={time(expected)} />
         <Item k="Break" v={hm(breakMs / 60000)} /><Item k="Late by" v={t.day.late ? `${t.day.late} min` : 'On time'} /><Item k="Overtime" v={hm(overtime)} />
       </div>
+      {t.day.lateState && <p className={`rounded-xl text-[12px] font-semibold px-3 py-2 ${LATE_TONE[t.day.lateState as keyof typeof LATE_TONE]}`}>{lateNote(t.day)}</p>}
       <div className="grid grid-cols-2 gap-2">
         {t.state === 'out'
           ? <button type="button" disabled={busy} onClick={() => clock('check-in', 'Checked in')} className={`${action} col-span-2 bg-maroon text-white`}><Play size={17} />Check In</button>

@@ -35,7 +35,9 @@ export const loadContext = async (employeeIds, from, to, conn) => {
     for (const d of json(l.dates, [])) {
       const key = `${l.employee_id}|${d.date}`;
       const approved = l.status !== 'Pending';
-      if (!leave.has(key) || approved) leave.set(key, { ...d, code: l.code, paid: !!l.paid, approved });
+      // a paid leave type can carry unpaid days: those asked for beyond the balance
+      const unpaid = l.paid ? Math.min(d.unpaid || 0, d.units) : d.units;
+      if (!leave.has(key) || approved) leave.set(key, { date: d.date, units: d.units, unpaid, code: l.code, paid: unpaid < d.units, approved });
     }
   }
   return { shifts: new Map(shifts.map(s => [s.id, s])), shiftList: shifts, assignments, record, leave, holidays, settings,
@@ -67,29 +69,37 @@ export const dayStatus = (ctx, emp, date, now = Date.now()) => {
   const off = isWeeklyOff(shift, emp, date);
   const base = { date, code: '-', leavePaid: null, holiday: holiday?.name || null, weeklyOff: off, pendingLeave: !!leave && !leave.approved,
     worked: rec?.worked_minutes || 0, breaks: rec?.break_minutes || 0, late: rec?.late_minutes || 0, early: rec?.early_minutes || 0,
-    overtime: rec?.overtime_minutes || 0, firstIn: rec?.first_in || null, lastOut: rec?.last_out || null, remarks: rec?.remarks || '',
+    overtime: rec?.overtime_minutes || 0, lateState: null, coverBy: null, firstIn: rec?.first_in || null, lastOut: rec?.last_out || null, remarks: rec?.remarks || '',
     // pay effect of the day
     lop: 0, halfDay: 0, paidLeave: 0, unpaidLeave: 0, employed: true, issue: null };
   if (date < emp.joining_date || (emp.last_working_date && date > emp.last_working_date)) return { ...base, employed: false };
   const out = (code, extra = {}) => ({ ...base, code, ...extra });
   const approved = leave?.approved ? leave : null;
-  if (approved) base[approved.paid ? 'paidLeave' : 'unpaidLeave'] = approved.units;
+  if (approved) Object.assign(base, { paidLeave: approved.units - approved.unpaid, unpaidLeave: approved.unpaid });
   const today = istDate(now);
   const { end } = shiftTimes(shift, date);
   const dayOver = now > end + 2 * 3600000;
   // late and early marks that may cost salary: not on off days, leave days or days set by HR,
   // and leaving early is judged only once the day is over
   const excused = !!approved || !!holiday || off || !!rec?.manual_status;
-  base.lateMark = excused ? 0 : base.late;
+  // a late start is made up by working that much longer after the shift ends (and completing the day's hours)
+  let stillOpen = false;
+  if (ctx.settings.payroll.lateCover && base.late && !excused) {
+    base.coverBy = end + base.late * 60000;
+    const covered = base.lastOut >= base.coverBy && base.worked >= shift.full_day_minutes - (shift.grace_minutes || 0);
+    stillOpen = !covered && date === today && (!dayOver || now < base.coverBy);
+    base.lateState = covered ? 'covered' : stillOpen ? 'open' : 'short';
+  }
+  base.lateMark = excused || base.lateState === 'covered' || stillOpen ? 0 : base.late;
   base.earlyMark = excused || (date === today && !dayOver) ? 0 : base.early;
 
   if (rec?.manual_status) {
     const m = rec.manual_status;
     return out(m, { lop: m === 'A' || m === 'LOP' ? 1 : 0, halfDay: m === 'HD' ? 0.5 : 0 });
   }
-  if (approved && approved.units === 1) return out(approved.code, { leavePaid: approved.paid, lop: approved.paid ? 0 : 1 });
+  if (approved && approved.units === 1) return out(approved.paid ? approved.code : 'LOP', { leavePaid: approved.paid, lop: approved.unpaid });
 
-  const unpaidPart = approved && !approved.paid ? approved.units : 0;
+  const unpaidPart = approved?.unpaid || 0;
   if (rec?.first_in) {
     const open = !rec.last_out;
     if (open && dayOver) return out(ctx.pending.has(key) ? 'PR' : 'MC', { issue: 'Missing check-out' });

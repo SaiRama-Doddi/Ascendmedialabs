@@ -1,7 +1,7 @@
 // Login data, documents, ID cards, announcements, reports and settings.
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { hrm, upload, query, dmy, time, dateTime, hm, today, thisMonth } from '../api';
+import { hrm, upload, query, dmy, time, dateTime, hm, today, thisMonth, upTo } from '../api';
 import { Button, Badge, Load, useLoad, useFeedback, DataTable, FormModal, Fields, Field, Values, ExportButtons, Skeleton, Empty, card } from '../ui';
 import IdCard from '../IdCard';
 import DayLogins from './DayLogins';
@@ -25,11 +25,11 @@ const Pick = ({ label, value, onChange, options }: { label: string; value: strin
     <option value="">{label}</option>{options.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return <option key={v} value={v}>{l}</option>; })}
   </select>
 );
-const DateRange = ({ preset, from, to, set }: { preset: string; from: string; to: string; set: (p: string, f: string, t: string) => void }) => (
+const DateRange = ({ preset, from, to, set, max }: { preset: string; from: string; to: string; max?: string; set: (p: string, f: string, t: string) => void }) => (
   <>
     <select aria-label="Period" value={preset} onChange={e => set(e.target.value, ...(e.target.value === 'custom' ? [from, to] as [string, string] : range(e.target.value)))} className="px-2 py-1.5 text-sm">{PRESETS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-    <input type="date" aria-label="From" value={from} onChange={e => set('custom', e.target.value, to)} className="px-2 py-1.5 text-sm" />
-    <input type="date" aria-label="To" value={to} onChange={e => set('custom', from, e.target.value)} className="px-2 py-1.5 text-sm" />
+    <input type="date" aria-label="From" value={from} max={max} onChange={e => set('custom', max ? upTo(e.target.value, max) : e.target.value, to)} className="px-2 py-1.5 text-sm" />
+    <input type="date" aria-label="To" value={to} min={from} max={max} onChange={e => set('custom', from, max ? upTo(e.target.value, max) : e.target.value)} className="px-2 py-1.5 text-sm" />
   </>
 );
 
@@ -60,9 +60,9 @@ const Sessions = () => {
       <div className={`${card} p-3 flex flex-wrap items-center gap-2`}>
         <select aria-label="Period" value={preset} onChange={e => set(e.target.value === 'custom' ? { preset: 'custom' } : { preset: e.target.value, from: range(e.target.value)[0], to: range(e.target.value)[1] })} className="px-2 py-1.5 text-sm">{PRESETS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         {preset === 'custom' && <>
-          <input type="date" aria-label="From" value={f.from} onChange={e => set({ from: e.target.value })} className="px-2 py-1.5 text-sm" />
+          <input type="date" aria-label="From" value={f.from} max={today()} onChange={e => set({ from: upTo(e.target.value) })} className="px-2 py-1.5 text-sm" />
           <span className="text-xs text-ink/45">to</span>
-          <input type="date" aria-label="To" value={f.to} onChange={e => set({ to: e.target.value })} className="px-2 py-1.5 text-sm" />
+          <input type="date" aria-label="To" value={f.to} min={f.from} max={today()} onChange={e => set({ to: upTo(e.target.value) })} className="px-2 py-1.5 text-sm" />
         </>}
         <Pick label="All employees" value={f.employee} onChange={employee => set({ employee })} options={employeeOptions} />
         <Pick label="All departments" value={f.department} onChange={department => set({ department })} options={departmentOptions} />
@@ -160,7 +160,7 @@ export const Announcements = () => {
   const fields: Field[] = [
     { name: 'title', label: 'Title', required: true, full: true }, { name: 'description', label: 'Description', type: 'textarea', required: true },
     { name: 'priority', label: 'Priority', type: 'select', options: ['Normal', 'Important', 'Urgent'] }, { name: 'mode', label: 'Audience', type: 'select', options: [['all', 'All employees'], ['employees', 'Selected employees'], ['departments', 'Selected departments'], ['locations', 'Selected locations']] },
-    { name: 'publishDate', label: 'Publish date', type: 'date', required: true }, { name: 'expiryDate', label: 'Expiry date', type: 'date' },
+    { name: 'publishDate', label: 'Publish date', type: 'date', required: true }, { name: 'expiryDate', label: 'Expiry date', type: 'date', min: today() },
     { name: 'departments', label: 'Departments', type: 'multi', options: departmentOptions }, { name: 'people', label: 'Employees', type: 'multi', options: employeeOptions }, { name: 'locations', label: 'Locations (comma separated)', full: true },
   ];
   return (
@@ -202,8 +202,8 @@ export const Reports = () => {
     <div className="flex flex-col gap-3">
       <div className={`${card} p-3 flex flex-wrap gap-2 items-center`}>
         <select aria-label="Report" value={key} onChange={e => { setKey(e.target.value); setReport(null); }} className="px-2 py-1.5 text-sm font-bold">{(list.data?.rows || []).map((r: any) => <option key={r.key} value={r.key}>{r.title}</option>)}</select>
-        <DateRange preset={f.preset} from={f.from} to={f.to} set={(preset, from, to) => set({ preset, from, to })} />
-        <input type="month" aria-label="Specific month" onChange={e => { const m = e.target.value; if (m) set({ preset: 'custom', from: `${m}-01`, to: addDays(`${m}-01`, new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 0)).getUTCDate() - 1) }); }} className="px-2 py-1.5 text-sm" />
+        <DateRange preset={f.preset} from={f.from} to={f.to} max={key === 'holidays' ? undefined : today()} set={(preset, from, to) => set({ preset, from, to })} />
+        <input type="month" aria-label="Specific month" max={key === 'holidays' ? undefined : today().slice(0, 7)} onChange={e => { const m = e.target.value; if (m) set({ preset: 'custom', from: `${m}-01`, to: addDays(`${m}-01`, new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 0)).getUTCDate() - 1) }); }} className="px-2 py-1.5 text-sm" />
         {filters.map(([name, label, opts]) => <Pick key={name} label={label} value={f[name] || ''} onChange={v => set({ [name]: v })} options={opts} />)}
         <Button small disabled={busy} onClick={load}>{busy ? 'Loading…' : 'Show report'}</Button>
       </div>

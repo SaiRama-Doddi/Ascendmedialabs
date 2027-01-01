@@ -1,7 +1,7 @@
 // The employee's own pages. All data comes from /api/hrm/me, which only returns their records.
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { hrm, upload, dmy, time, hm, money, today, thisMonth, dateTime, monthName, CODE_NAMES } from '../api';
+import { hrm, upload, dmy, time, hm, money, today, thisMonth, dateTime, monthName, CODE_NAMES, upTo } from '../api';
 import { Button, Badge, Load, useLoad, useFeedback, DataTable, FormModal, Fields, StatCard, Empty, card, Field, Values } from '../ui';
 import MonthCalendar from '../MonthCalendar';
 import IdCard from '../IdCard';
@@ -24,7 +24,7 @@ export const MyAttendance = () => {
     <div className="flex flex-col gap-4">
       <Load state={now}>{t => <AttendanceCard initial={t} onChange={cal.reload} />}</Load>
       <div className="flex flex-wrap gap-2 justify-between">
-        <input type="month" aria-label="Month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} className="px-3 py-1.5 text-sm" />
+        <input type="month" aria-label="Month" value={month} max={thisMonth()} onChange={e => e.target.value && setMonth(upTo(e.target.value, thisMonth()))} className="px-3 py-1.5 text-sm" />
         <Button small kind="ghost" onClick={() => correction()}>Request correction</Button>
       </div>
       <Load state={cal}>{d => <>
@@ -37,7 +37,7 @@ export const MyAttendance = () => {
           columns={[{ label: 'Date', value: (x: any) => dmy(x.date) }, { label: 'Status', value: (x: any) => CODE_NAMES[x.code] || x.code }, { label: 'Check in', value: (x: any) => time(x.firstIn) }, { label: 'Check out', value: (x: any) => time(x.lastOut) }, { label: 'Worked', value: (x: any) => hm(x.worked) }, { label: 'Break', value: (x: any) => hm(x.breaks) }, { label: 'Late (min)', value: (x: any) => x.late }, { label: 'Overtime', value: (x: any) => hm(x.overtime) }]} />
       </>}</Load>
       <Load state={requests}>{d => d.rows.length > 0 && <DataTable search={false} rows={d.rows} columns={[{ label: 'Correction date', value: (c: any) => dmy(c.work_date) }, { label: 'Times', value: (c: any) => `${c.in_time} – ${c.out_time}` }, { label: 'Reason', value: (c: any) => c.reason }, { label: 'Status', value: (c: any) => c.status, render: (c: any) => <Badge>{c.status}</Badge> }, { label: 'Comment', value: (c: any) => c.comment || '' }]} />}</Load>
-      {ask && <FormModal title="Attendance correction request" label="Send request" fields={[{ name: 'date', label: 'Date', type: 'date', required: true }, { name: 'inTime', label: 'Correct check-in', type: 'time', required: true }, { name: 'outTime', label: 'Correct check-out', type: 'time', required: true }, { name: 'reason', label: 'Reason', type: 'textarea', required: true }]} initial={ask} onClose={() => setAsk(null)}
+      {ask && <FormModal title="Attendance correction request" label="Send request" fields={[{ name: 'date', label: 'Date', type: 'date', required: true, max: today() }, { name: 'inTime', label: 'Correct check-in', type: 'time', required: true }, { name: 'outTime', label: 'Correct check-out', type: 'time', required: true }, { name: 'reason', label: 'Reason', type: 'textarea', required: true }]} initial={ask} onClose={() => setAsk(null)}
         submit={async v => { await hrm('/me/attendance/corrections', 'POST', { ...v, fileId: file }); requests.reload(); cal.reload(); }}>
         <label className="block mt-3 text-[12px] font-semibold text-ink/60">Supporting evidence (optional)<input type="file" accept=".pdf,.jpg,.jpeg,.png" className="block mt-1 text-sm" onChange={e => { const f = e.target.files?.[0]; if (f) run(async () => setFile((await upload('/me/attendance/evidence', f)).id), 'Attached'); }} /></label>
       </FormModal>}
@@ -53,6 +53,16 @@ export const MyLeaves = ({ me }: { me: Me }) => {
   const [busy, setBusy] = useState(false);
   const { run, confirm } = useFeedback();
   const [dated, setDated] = useState<any>(null); // balances of the year the chosen date falls in
+  const [check, setCheck] = useState<any>(null); // what the request would do: paid, unpaid, salary cut
+  const request = () => ({ ...v, half: v.from === v.to ? v.half : '', fileId: file });
+  useEffect(() => {
+    let live = true;
+    setCheck(null);
+    if (apply && v.leaveTypeId && v.from && v.to && v.to >= v.from) {
+      hrm('/me/leaves/preview', 'POST', request()).then(r => live && setCheck(r)).catch(e => live && setCheck({ error: e.message }));
+    }
+    return () => { live = false; };
+  }, [apply, v.leaveTypeId, v.from, v.to, v.half]);
   useEffect(() => {
     let live = true;
     setDated(null);
@@ -66,14 +76,13 @@ export const MyLeaves = ({ me }: { me: Me }) => {
   return (
     <Load state={state}>{d => {
       const current = dated || d;
-      const choices = current.balances.filter((b: any) => !b.paid || b.credited || b.used || b.pending);
+      const choices = current.balances.filter((b: any) => !b.paid || b.perMonth || b.credited || b.used || b.pending);
       const balance = current.balances.find((b: any) => String(b.typeId) === String(v.leaveTypeId));
       const single = v.from && v.from === v.to;
-      const days = v.from && v.to && v.to >= v.from ? (v.half && single ? 0.5 : (Date.parse(v.to) - Date.parse(v.from)) / 86400000 + 1) : 0;
       const fields: Field[] = [
         { name: 'name', label: 'Employee', disabled: true, placeholder: `${me.name} (${me.code})` },
-        { name: 'leaveTypeId', label: 'Leave type', type: 'select', required: true, options: choices.map((b: any) => [b.typeId, b.paid ? `${b.name} (${b.available} left in ${current.year})` : b.name]) },
-        { name: 'from', label: 'From date', type: 'date', required: true }, { name: 'to', label: 'To date', type: 'date', required: true },
+        { name: 'leaveTypeId', label: 'Leave type', type: 'select', required: true, options: choices.map((b: any) => [b.typeId, b.paid ? `${b.name} (${b.available} available)` : b.name]) },
+        { name: 'from', label: 'From date', type: 'date', required: true }, { name: 'to', label: 'To date', type: 'date', required: true, min: v.from },
         ...(single ? [{ name: 'half', label: 'Duration', type: 'select', options: [['first', 'Half day - first half'], ['second', 'Half day - second half']], hint: 'Leave empty for a full day' } as Field] : []),
         { name: 'reason', label: 'Reason', type: 'textarea', required: true },
       ];
@@ -85,17 +94,34 @@ export const MyLeaves = ({ me }: { me: Me }) => {
           {apply && (
             <form className={`${card} p-5 max-w-2xl flex flex-col gap-3`} onSubmit={async e => {
               e.preventDefault(); setBusy(true);
-              const ok = await run(() => hrm('/me/leaves', 'POST', { ...v, half: single ? v.half : '', fileId: file }), 'Leave request submitted');
+              let go = true;
+              await run(async () => { // asked again here, so the warning is never out of date
+                const now = await hrm('/me/leaves/preview', 'POST', request());
+                if (now.paidType && now.unpaid) go = !!await confirm(`You have ${Math.max(0, now.available)} day(s) and are applying for ${now.days}. ${now.unpaid} day(s) will be unpaid${now.cut ? ` and about ${money(now.cut)} will be cut from your salary` : ' (salary cut)'}. Apply anyway?`);
+              });
+              const ok = go && await run(() => hrm('/me/leaves', 'POST', request()), 'Leave request submitted');
               setBusy(false); if (ok) { setApply(false); state.reload(); }
             }}>
               <Fields fields={fields} values={v} onChange={(n, x) => setV(o => ({ ...o, [n]: x }))} />
-              <p className="text-sm">Days (before holidays and weekly offs are removed): <b>{days}</b>{balance?.paid && <> · Available: <b>{balance.available}</b></>}</p>
+              {!check && balance?.paid && <p className="text-sm">Available: <b>{balance.available}</b> day(s). Choose the dates to see what will be left.</p>}
+              {check?.error && <p className="text-sm font-semibold text-red-600">{check.error}</p>}
+              {check && !check.error && (
+                <div className="flex flex-col gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    {(check.paidType ? [['Available', check.available], ['Applying', `− ${check.days}`], ['Balance after', check.after], ['Unpaid days', check.unpaid]] : [['Applying', check.days], ['Unpaid days', check.unpaid]]).map(([k, x]) => (
+                      <div key={k} className={`rounded-xl px-2 py-2 ${k === 'Unpaid days' && check.unpaid ? 'bg-red-50 text-red-700' : 'bg-[#F7F4F2]'}`}><p className="text-xl font-bold">{x}</p><p className="text-[11px] opacity-60">{k}</p></div>
+                    ))}
+                  </div>
+                  {check.unpaid > 0 && <p className="text-sm font-semibold text-red-700">{check.paidType ? 'You are applying for more than you have. ' : ''}{check.unpaid} day(s) are unpaid{check.cut ? ` — about ${money(check.cut)} will be cut from your salary once approved` : ' and may be cut from your salary'}.</p>}
+                  <p className="text-[11px] text-ink/45">Holidays and weekly offs are already removed from the days.</p>
+                </div>
+              )}
               <label className="text-[12px] font-semibold text-ink/60">Supporting document {balance?.documentRequired && '(required)'}<input type="file" accept=".pdf,.jpg,.jpeg,.png" className="block mt-1 text-sm" onChange={e => { const f = e.target.files?.[0]; if (f) run(async () => setFile((await upload('/me/leaves/document', f)).id), 'Attached'); }} /></label>
               <Button type="submit" disabled={busy}>Submit request</Button>
             </form>
           )}
           <DataTable exportAs="My leaves" empty="No leave requests yet." rows={d.rows}
-            columns={[{ label: 'Type', value: (r: any) => r.type_name }, { label: 'From', value: (r: any) => dmy(r.from_date) }, { label: 'To', value: (r: any) => dmy(r.to_date) }, { label: 'Days', value: (r: any) => Number(r.days) }, { label: 'Reason', value: (r: any) => r.reason }, { label: 'Status', value: (r: any) => r.status, render: (r: any) => <Badge>{r.status}</Badge> }, { label: 'Comment', value: (r: any) => r.comment || '' }]}
+            columns={[{ label: 'Type', value: (r: any) => r.type_name }, { label: 'From', value: (r: any) => dmy(r.from_date) }, { label: 'To', value: (r: any) => dmy(r.to_date) }, { label: 'Days', value: (r: any) => Number(r.days) }, { label: 'Unpaid (salary cut)', value: (r: any) => r.unpaid || '' }, { label: 'Reason', value: (r: any) => r.reason }, { label: 'Status', value: (r: any) => r.status, render: (r: any) => <Badge>{r.status}</Badge> }, { label: 'Comment', value: (r: any) => r.comment || '' }]}
             actions={(r: any) => ['Pending', 'Approved'].includes(r.status) ? <Button small kind="danger" onClick={async () => { if (await confirm(r.status === 'Approved' ? 'Ask to cancel this approved leave?' : 'Cancel this request?')) run(async () => { await hrm(`/me/leaves/${r.id}/cancel`, 'POST', {}); state.reload(); }, 'Done'); }}>Cancel</Button> : null} />
         </div>
       );

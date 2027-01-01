@@ -63,7 +63,7 @@ export const Shifts = () => {
         actions={can('shifts.edit') ? (s: any) => <Button small kind="ghost" onClick={() => setEdit({ ...s, weekly_offs: split(s.weekly_offs).map(Number), saturdays_off: split(s.saturdays_off).map(Number) })}>Edit</Button> : undefined} />
       <p className="text-xs text-ink/50">Changes apply to days that are not yet recorded. Recorded attendance keeps its own copy of the shift.</p>
       {edit && <FormModal wide title={edit.id ? 'Edit shift' : 'New shift'} fields={fields} initial={edit} onClose={() => setEdit(null)} submit={async v => { await hrm(edit.id ? `/admin/org/shifts/${edit.id}` : '/admin/org/shifts', edit.id ? 'PUT' : 'POST', v); reloadLookups(); }} />}
-      {assign && <FormModal title="Assign shift" fields={[{ name: 'shiftId', label: 'Shift', type: 'select', options: lookups.shifts.map(s => [s.id, s.name]), required: true }, { name: 'from', label: 'From date', type: 'date', required: true }, { name: 'employeeIds', label: 'Employees', type: 'multi', options: employeeOptions }]}
+      {assign && <FormModal title="Assign shift" fields={[{ name: 'shiftId', label: 'Shift', type: 'select', options: lookups.shifts.map(s => [s.id, s.name]), required: true }, { name: 'from', label: 'From date', type: 'date', min: today(), required: true }, { name: 'employeeIds', label: 'Employees', type: 'multi', options: employeeOptions }]}
         initial={{ from: today() }} onClose={() => setAssign(false)} submit={v => hrm('/admin/org/shifts/assign', 'POST', v)} />}
     </div>
   );

@@ -144,8 +144,12 @@ adminRouter.get('/day', allow('attendance.view'), route(async req => {
   const employees = await teamEmployees(req.actor, req.query);
   const ctx = await loadContext(employees.map(e => e.id), date, date);
   // the day's status is dayCode, so it cannot overwrite the Employee ID
-  return { date, rows: employees.map(e => { const { code: dayCode, ...day } = dayStatus(ctx, e, date); return { ...day, dayCode, id: e.id, code: e.code, name: e.full_name, workMode: e.work_mode, photoId: e.photo_id, photoCrop: cropFor(json(e.profile, {}), e.photo_id) }; })
-    .filter(r => r.employed) };
+  return { date, rows: employees.map(e => {
+    const { code: dayCode, ...day } = dayStatus(ctx, e, date);
+    // someone who checked in before their joining date is shown with a warning, never silently hidden
+    const joinsOn = !day.employed && day.firstIn && date < e.joining_date ? e.joining_date : null;
+    return { ...day, dayCode: joinsOn ? 'P' : dayCode, joinsOn, id: e.id, code: e.code, name: e.full_name, workMode: e.work_mode, photoId: e.photo_id, photoCrop: cropFor(json(e.profile, {}), e.photo_id) };
+  }).filter(r => r.employed || r.joinsOn) };
 }));
 
 adminRouter.get('/employee/:id', allow('attendance.view'), route(async req => {

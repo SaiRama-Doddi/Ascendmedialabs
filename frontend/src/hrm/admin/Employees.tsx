@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LayoutGrid, List as ListIcon, Plus, Pencil, CreditCard } from 'lucide-react';
-import { hrm, upload, query, dmy, money, dateTime, today, CODE_NAMES } from '../api';
+import { hrm, upload, query, dmy, money, dateTime, today, CODE_NAMES, upTo } from '../api';
 import { Button, Badge, Load, useLoad, useFeedback, card, Empty, Skeleton, ErrorBox, ExportButtons, DataTable, FormModal, Field, Values } from '../ui';
 import { useStaff } from './context';
 import EmployeeForm, { EditEmployee, personalFields, bankFields, salaryFields, salaryBody, useEmploymentFields, configFields, configBody, age } from './EmployeeForm';
@@ -66,8 +66,8 @@ const EmployeeList = () => {
         <Select name="designation" label="All designations" list={lookups.designations.map(d => [d.id, d.name])} />
         <Select name="status" label="All statuses" list={options.statuses} />
         <Select name="workMode" label="All work modes" list={options.workModes} />
-        <label className="text-xs text-ink/50 flex items-center gap-1">Joined from <input type="date" value={filter.from} onChange={e => change('from', e.target.value)} className="px-2 py-1 text-sm" /></label>
-        <label className="text-xs text-ink/50 flex items-center gap-1">to <input type="date" value={filter.to} onChange={e => change('to', e.target.value)} className="px-2 py-1 text-sm" /></label>
+        <label className="text-xs text-ink/50 flex items-center gap-1">Joined from <input type="date" value={filter.from} max={filter.to || today()} onChange={e => change('from', upTo(e.target.value))} className="px-2 py-1 text-sm" /></label>
+        <label className="text-xs text-ink/50 flex items-center gap-1">to <input type="date" value={filter.to} min={filter.from} max={today()} onChange={e => change('to', upTo(e.target.value))} className="px-2 py-1 text-sm" /></label>
         <Select name="sort" label="Sort by ID" list={[['name', 'Name'], ['joining', 'Joining date'], ['department', 'Department'], ['status', 'Status']]} />
         <Select name="dir" label="Ascending" list={[['desc', 'Descending']]} />
         <Select name="archived" label="Current employees" list={[['1', 'Archived']]} />
@@ -96,7 +96,7 @@ const EmployeeList = () => {
                   <td><p className="truncate" title={r.department || ''}>{r.department || '—'}</p><p className="text-[11px] text-ink/50 truncate" title={r.designation || ''}>{r.designation || 'No designation'}</p></td>
                   <td><p className="truncate">{r.mobile || '—'}</p><p className="text-[11px] text-ink/50 truncate" title={r.email}>{r.email}</p></td>
                   <td><p className="truncate">{dmy(r.joining_date)}</p><p className="text-[11px] text-ink/50 truncate" title={`${r.employment_type} · ${r.work_mode}`}>{r.employment_type} · {r.work_mode}</p></td>
-                  <td><Badge>{r.status}</Badge><p className="text-[11px] text-ink/50 mt-1 truncate">{r.today === '-' ? 'Not marked' : CODE_NAMES[r.today] || r.today} today</p></td>
+                  <td><Badge>{r.status}</Badge><p className="text-[11px] text-ink/50 mt-1 truncate">{r.today === '-' ? 'Not marked' : CODE_NAMES[r.today] || r.today} today</p>{r.joining_date > today() && <p className="text-[11px] font-bold text-red-600">Joining date is in the future</p>}</td>
                   <td className="text-right" onClick={ev => ev.stopPropagation()}>
                     <div className="inline-flex gap-1">
                       {can('employees.edit') && <Button small kind="ghost" aria-label={`Edit ${r.full_name}`} title="Edit" onClick={() => go(`${base}/employees/${r.id}?edit=1`)}><Pencil size={14} /></Button>}
@@ -204,7 +204,7 @@ const EmployeeDetail = ({ id }: { id: number }) => {
           {edit === 'personal' && <FormModal wide title="Personal details" fields={personalFields(formValues).filter(f => !['fullName', 'sameAddress'].includes(f.name))} initial={formValues} onClose={() => setEdit('')} submit={v => save(v)} />}
           {edit === 'employment' && <FormModal wide title="Employment details" fields={[{ name: 'username', label: 'Username', required: true }, ...employment, { name: 'loginEnabled', label: 'Login access enabled', type: 'checkbox' }]} initial={formValues} onClose={() => setEdit('')} submit={v => save(v)} />}
           {edit === 'bank' && <FormModal title="Bank details" fields={bankFields} initial={{ ...emp.bank, confirmAccountNumber: emp.bank.accountNumber }} onClose={() => setEdit('')} submit={v => save({ bank: v })} />}
-          {edit === 'config' && <FormModal title="Leave and weekly off" fields={configFields(lookups.leaveTypes)} initial={{ ...Object.fromEntries(Object.entries(emp.config.leave || {}).map(([k, v]) => [`leave_${k}`, v])), weeklyOffs: emp.config.weeklyOffs?.split(',').map(Number) || [] }} onClose={() => setEdit('')} submit={v => save({ config: configBody(v) })} />}
+          {edit === 'config' && <FormModal title="Leave and weekly off" fields={configFields(lookups.leaveTypes, emp.config.weeklyOffs?.split(',') || [])} initial={{ ...Object.fromEntries(Object.entries(emp.config.leave || {}).map(([k, v]) => [`leave_${k}`, v])), weeklyOffs: emp.config.weeklyOffs?.split(',').map(Number) || [] }} onClose={() => setEdit('')} submit={v => save({ config: configBody(v) })} />}
           {edit === 'password' && <FormModal title="Reset password" label="Reset" fields={[{ name: 'password', label: 'New password', type: 'password', required: true, full: true, hint: 'Give this to the employee. All their sessions end now.' }]} onClose={() => setEdit('')} submit={v => hrm(`/admin/employees/${id}/reset-password`, 'POST', v)} />}
           {edit === 'salary' && <FormModal wide title="New salary / increment" fields={[...salaryFields({}), { name: 'reason', label: 'Reason', full: true }]} initial={{ effectiveFrom: today(), paymentMethod: 'Bank Transfer' }} onClose={() => setEdit('')} submit={v => hrm(`/admin/payroll/salary/${id}`, 'POST', salaryBody(v))} />}
         </div>
@@ -229,7 +229,7 @@ const SalaryTab = ({ id, onAdd, version }: { id: number; onAdd: () => void; vers
     {can('payroll.manage') && <div className="flex gap-2 justify-end"><Button small kind="ghost" onClick={() => setAdvance(true)}>Record advance</Button><Button small onClick={onAdd}>New salary / increment</Button></div>}
     <DataTable search={false} exportAs="Salary history" empty="Salary not configured." rows={[...d.rows].reverse()} columns={[{ label: 'Effective from', value: (s: any) => dmy(s.effective_from) }, { label: 'Monthly gross', value: (s: any) => money(s.gross) }, { label: 'Annual', value: (s: any) => money(s.gross * 12) }, { label: 'Basic', value: (s: any) => money(s.basic) }, { label: 'HRA', value: (s: any) => money(s.hra) }, { label: 'Special', value: (s: any) => money(s.special) }]} />
     <DataTable search={false} empty="No advances." rows={d.advances} columns={[{ label: 'Advance date', value: (a: any) => dmy(a.date) }, { label: 'Amount', value: (a: any) => money(a.amount) }, { label: 'Monthly recovery', value: (a: any) => money(a.installment) }, { label: 'Note', value: (a: any) => a.note || '' }]} />
-    {advance && <FormModal title="Salary advance" fields={[{ name: 'date', label: 'Date', type: 'date', required: true }, { name: 'amount', label: 'Amount', type: 'number', required: true }, { name: 'installment', label: 'Recover per month', type: 'number', required: true }, { name: 'note', label: 'Note' }]} initial={{ date: today() }} onClose={() => setAdvance(false)} submit={async v => { await hrm('/admin/payroll/advances', 'POST', { ...v, employeeId: id }); state.reload(); }} />}
+    {advance && <FormModal title="Salary advance" fields={[{ name: 'date', label: 'Date', type: 'date', required: true, max: today() }, { name: 'amount', label: 'Amount', type: 'number', required: true }, { name: 'installment', label: 'Recover per month', type: 'number', required: true }, { name: 'note', label: 'Note' }]} initial={{ date: today() }} onClose={() => setAdvance(false)} submit={async v => { await hrm('/admin/payroll/advances', 'POST', { ...v, employeeId: id }); state.reload(); }} />}
   </>}</Load>;
 };
 

@@ -70,7 +70,7 @@ export const build = async (actor, key, f) => {
     const all = d => [d.code, clockTime(d.firstIn), clockTime(d.lastOut), hm(d.worked), hm(d.breaks), d.late, d.early, hm(d.overtime), d.remarks];
     const allColumns = ['Status', 'Check in', 'Check out', 'Worked', 'Break', 'Late (min)', 'Early (min)', 'Overtime', 'Remarks'];
     if (key === 'daily' || key === 'employee') detail(() => true, allColumns, all);
-    if (key === 'late') detail(x => x.d.late > 0, ['Check in', 'Late (min)'], d => [clockTime(d.firstIn), d.late]);
+    if (key === 'late') detail(x => x.d.late > 0, ['Check in', 'Late (min)', 'Check out', 'Covered'], d => [clockTime(d.firstIn), d.late, clockTime(d.lastOut), d.lateState === 'covered' ? 'Yes' : 'No']);
     if (key === 'early') detail(x => x.d.early > 0, ['Check out', 'Early (min)'], d => [clockTime(d.lastOut), d.early]);
     if (key === 'absent') detail(x => x.d.code === 'A', ['Status'], () => ['A']);
     if (key === 'halfday') detail(x => x.d.code === 'HD', ['Check in', 'Check out', 'Worked'], d => [clockTime(d.firstIn), clockTime(d.lastOut), hm(d.worked)]);

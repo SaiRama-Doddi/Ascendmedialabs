@@ -36,7 +36,7 @@ const Login = ({ onLogin }: { onLogin: (me: P.Me) => void }) => {
       }}>
         <div className="text-center"><img src={LOGO} alt="Ascend Media Labs" className="h-14 mx-auto mb-2 object-contain" /><h1 className="text-2xl font-bold">Employee Login</h1><p className="text-sm text-ink/50">Ascend Media Labs</p></div>
         {error && <p role="alert" className="bg-red-50 text-red-700 text-sm rounded-xl p-3">{error}</p>}
-        <label className="text-[12px] font-semibold text-ink/60">Employee ID, username or official email<input autoFocus required autoComplete="username" value={identifier} onChange={e => setIdentifier(e.target.value)} className="w-full px-3 py-2.5 text-sm mt-1" /></label>
+        <label className="text-[12px] font-semibold text-ink/60">User ID<input autoFocus required autoComplete="username" value={identifier} onChange={e => setIdentifier(e.target.value)} className="w-full px-3 py-2.5 text-sm mt-1" /></label>
         <label className="text-[12px] font-semibold text-ink/60">Password
           <span className="relative block mt-1"><input required type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className="w-full px-3 py-2.5 pr-10 text-sm" />
             <button type="button" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink/40 cursor-pointer">{show ? <EyeOff size={17} /> : <Eye size={17} />}</button></span>

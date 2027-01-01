@@ -67,7 +67,7 @@ export default function IdCard({ employeeId, manage = true }: { employeeId?: num
           <Button small kind="ghost" disabled={!sides} onClick={png}>Download PNG</Button>
           <Button small kind="ghost" disabled={!sides} onClick={() => run(() => idCardsPdf([sides!], '', true))}>Print</Button>
           {admin && manage && <>
-            <label className="text-xs text-ink/50">Valid until (optional) <input type="date" value={validUntil} onChange={e => setValidUntil(e.target.value)} className="px-2 py-1 text-sm" /></label>
+            <label className="text-xs text-ink/50">Valid until (optional) <input type="date" value={validUntil} min={new Date().toLocaleDateString('en-CA')} onChange={e => setValidUntil(e.target.value)} className="px-2 py-1 text-sm" /></label>
             <Button small kind="ghost" onClick={() => post({ validUntil }, 'New card generated')}>Regenerate</Button>
             <Button small kind="danger" onClick={async () => { if (await confirm('Revoke this ID card? Its QR code will stop verifying.')) post({ revoke: true }, 'Card revoked'); }}>Revoke</Button>
           </>}

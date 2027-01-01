@@ -1,7 +1,7 @@
 // Payroll > Live salary and Salary rules.
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { hrm, money, thisMonth } from '../api';
+import { hrm, money, thisMonth, upTo } from '../api';
 import { Load, useLoad, useFeedback, DataTable, Fields, Field, Values, Button, Modal, card } from '../ui';
 import SalaryMonth from '../SalaryMonth';
 import { useStaff } from './context';
@@ -19,7 +19,7 @@ export const LiveSalary = () => {
   const c = (key: string) => (r: any) => (r.live ? r.live[key] : '—');
   return (
     <div className="flex flex-col gap-3">
-      <input type="month" aria-label="Salary month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} className="self-start px-3 py-1.5 text-sm" />
+      <input type="month" aria-label="Salary month" value={month} max={thisMonth()} onChange={e => e.target.value && setMonth(upTo(e.target.value, thisMonth()))} className="self-start px-3 py-1.5 text-sm" />
       <Load state={state}>{d => <DataTable exportAs={`Live salary ${month}`} empty="No employees yet." rows={d.rows}
         columns={[{ label: 'Employee', value: (r: any) => `${r.name} (${r.code})` }, { label: 'Monthly', value: n('monthly') }, { label: 'Per day', value: n('perDay') }, { label: 'Present', value: c('present') }, { label: 'Absent', value: c('absent') },
           { label: 'Late', value: c('lateCount') }, { label: 'Early', value: c('earlyCount') }, { label: 'Cut', value: n('cut') }, { label: 'Earned so far', value: n('earned') }, { label: 'Still to earn', value: n('remaining') }, { label: 'Expected', value: n('expected') }]}
@@ -56,6 +56,8 @@ export const SalaryRules = () => {
         { name: 'lopEnabled', label: 'Cut salary for absent days and unpaid leave', type: 'checkbox', full: true },
         { name: 'halfDayEnabled', label: 'Cut salary when full working hours are not completed', type: 'checkbox', full: true },
         ...(v.halfDayEnabled ? [{ name: 'shortMode', label: 'A short day cuts', type: 'select', options: [['half', 'Half day salary'], ['minutes', 'Only the missing time']], hint: 'Below the half-day hours it is always a full-day cut' } as Field] : []),
+        { name: 'h_cover', label: 'Making up a late login', type: 'heading' },
+        { name: 'lateCover', label: 'A late login is covered if the employee works that many minutes after the shift ends', type: 'checkbox', full: true },
         ...cutFields(v, 'late', 'Late login', 'latesPerDeduction', 'lateDeductionDays'),
         ...cutFields(v, 'early', 'Early logout', 'earliesPerDeduction', 'earlyDeductionDays'),
         ...(v.earlyEnabled ? [{ name: 'earlyGraceMinutes', label: 'Ignore leaving early up to (minutes)', type: 'number' } as Field] : []),

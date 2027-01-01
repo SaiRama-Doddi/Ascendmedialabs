@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
-import { hrm, query, dmy, time, hm, today, thisMonth, codeColor, CODE_NAMES } from '../api';
+import { hrm, query, dmy, time, hm, today, thisMonth, codeColor, CODE_NAMES, lateNote, LATE_TONE, upTo } from '../api';
 import { Button, Badge, Load, useLoad, useFeedback, DataTable, FormModal, Field, StatCard, Values, ExportButtons, Empty, card } from '../ui';
 import MonthCalendar from '../MonthCalendar';
 import { Avatar } from './Employees';
 import { useStaff } from './context';
 
 const MARK: Field[] = [
-  { name: 'date', label: 'Date', type: 'date', required: true },
+  { name: 'date', label: 'Date', type: 'date', required: true, get max() { return today(); } },
   { name: 'status', label: 'Status', type: 'select', options: ['P', 'A', 'HD', 'WFH', 'OD', 'PL', 'SL', 'CL', 'LOP', 'H', 'WO'].map(c => [c, CODE_NAMES[c]]), hint: 'Leave empty to calculate from the times' },
   { name: 'inTime', label: 'Check-in time', type: 'time' }, { name: 'outTime', label: 'Check-out time', type: 'time' },
   { name: 'remarks', label: 'Remarks', full: true }, { name: 'reason', label: 'Reason for this change', required: true, full: true },
@@ -21,7 +21,7 @@ export const AttendanceMonth = ({ employeeId }: { employeeId: number }) => {
   const state = useLoad<any>(() => hrm(`/admin/attendance/employee/${employeeId}?month=${month}`), [employeeId, month]);
   return (
     <div className="flex flex-col gap-3">
-      <input type="month" aria-label="Month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} className="self-start px-3 py-1.5 text-sm" />
+      <input type="month" aria-label="Month" value={month} max={thisMonth()} onChange={e => e.target.value && setMonth(upTo(e.target.value, thisMonth()))} className="self-start px-3 py-1.5 text-sm" />
       <Load state={state}>{d => <>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
           <StatCard label="Present" value={d.summary.present} /><StatCard label="Absent" value={d.summary.absent} /><StatCard label="Half days" value={d.summary.halfDays} />
@@ -77,7 +77,7 @@ const Attendance = () => {
         <div className={`${card} p-3 flex flex-wrap items-center gap-2`}>
           <div className="flex items-center gap-1">
             <Button small kind="ghost" aria-label="Previous day" onClick={() => changeDate(shiftDay(date, -1))}><ChevronLeft size={14} /></Button>
-            <input type="date" aria-label="Date" value={date} max={today()} onChange={e => e.target.value && changeDate(e.target.value)} className="px-3 py-1.5 text-sm" />
+            <input type="date" aria-label="Date" value={date} max={today()} onChange={e => e.target.value && changeDate(upTo(e.target.value))} className="px-3 py-1.5 text-sm" />
             <Button small kind="ghost" aria-label="Next day" disabled={date >= today()} onClick={() => changeDate(shiftDay(date, 1))}><ChevronRight size={14} /></Button>
           </div>
           <Button small kind={date === today() ? 'primary' : 'ghost'} onClick={() => changeDate(today())}>Today</Button>
@@ -104,8 +104,8 @@ const Attendance = () => {
                     <Button small disabled={!picked.length} onClick={() => setEditing(picked)}>Mark selected ({picked.length})</Button>
                   </>}
                 </div>
-                <ExportButtons title={`Attendance ${dmy(date)}`} columns={['Employee ID', 'Name', 'Status', 'Check in', 'Check out', 'Worked', 'Break', 'Late (min)', 'Early (min)', 'Overtime', 'Remarks']}
-                  rows={rows.map((r: any) => [r.code, r.name, statusName(r.dayCode), time(r.firstIn), time(r.lastOut), hm(r.worked), hm(r.breaks), r.late, r.early, hm(r.overtime), r.remarks])} />
+                <ExportButtons title={`Attendance ${dmy(date)}`} columns={['Employee ID', 'Name', 'Status', 'Check in', 'Check out', 'Worked', 'Break', 'Late (min)', 'Late note', 'Early (min)', 'Overtime', 'Remarks']}
+                  rows={rows.map((r: any) => [r.code, r.name, statusName(r.dayCode), time(r.firstIn), time(r.lastOut), hm(r.worked), hm(r.breaks), r.late, r.lateState ? lateNote(r) : '', r.early, hm(r.overtime), r.remarks])} />
               </div>
               {!rows.length && <div className={card}><Empty text="No employees to show." /></div>}
               <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -123,13 +123,15 @@ const Attendance = () => {
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
-                        {r.late > 0 && <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">Late {r.late} min</span>}
+                        {r.late > 0 && !r.lateState && <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">Late {r.late} min</span>}
                         {r.early > 0 && <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">Early {r.early} min</span>}
                         {r.breaks > 0 && <span className="rounded-full bg-stone-100 text-stone-600 px-2 py-0.5">Break {hm(r.breaks)}</span>}
                         {r.overtime > 0 && <span className="rounded-full bg-sky-100 text-sky-800 px-2 py-0.5">Overtime {hm(r.overtime)}</span>}
                       </div>
                       {can('attendance.edit') && <Button small kind="ghost" onClick={() => setEditing([r.id])}><Pencil size={12} />Edit</Button>}
                     </div>
+                    {r.lateState && <p className={`rounded-xl text-[12px] font-semibold px-3 py-2 ${LATE_TONE[r.lateState]}`}>{lateNote(r)}</p>}
+                    {r.joinsOn && <p className="rounded-xl bg-red-50 text-red-700 text-[12px] font-semibold px-3 py-2">Joining date is {dmy(r.joinsOn)}, which is after this day, so it is not counted for salary. Correct it in Employees → Edit → Employment.</p>}
                     {r.remarks && <p className="text-[12px] text-ink/55 border-t border-ink/6 pt-2">{r.remarks}</p>}
                   </div>
                 ))}
