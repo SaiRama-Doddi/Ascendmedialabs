@@ -59,7 +59,8 @@ export const AttendanceCard = ({ initial, onChange }: { initial: any; onChange?:
     await run(async () => { const next = await hrm(`/me/attendance/clock/${action}`, 'POST', {}); setT(next); setOffset(next.now - Date.now()); onChange?.(); }, done);
     setBusy(false);
   };
-  const expected = first ? first + t.shift.fullDayMinutes * 60000 + breakMs : t.shift.end;
+  // the whole shift (work plus its break) from check-in, never before the shift ends; long breaks and late cover push it further
+  const expected = first ? Math.max(t.shift.end, first + (t.shift.end - t.shift.start), first + t.shift.fullDayMinutes * 60000 + breakMs, t.day.coverBy || 0) : t.shift.end;
   const overtime = Math.max(0, worked / 60000 - t.shift.fullDayMinutes);
   const done = t.shift.fullDayMinutes ? Math.min(100, worked / 600 / t.shift.fullDayMinutes) : 0;
   const state = t.state === 'in' ? 'Working' : t.state === 'break' ? 'On break' : CODE_NAMES[t.day.code] || (t.day.code === '-' ? 'Not checked in' : t.day.code);
