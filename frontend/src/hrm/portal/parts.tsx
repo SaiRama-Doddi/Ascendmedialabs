@@ -48,6 +48,8 @@ export const AttendanceCard = ({ initial, onChange }: { initial: any; onChange?:
   const [now, setNow] = useState(initial.now);
   const [busy, setBusy] = useState(false);
   const { run } = useFeedback();
+  // newer figures from the server replace what the card holds
+  useEffect(() => { setT(initial); setOffset(initial.now - Date.now()); }, [initial]);
   useEffect(() => { const i = setInterval(() => setNow(Date.now() + offset), 1000); return () => clearInterval(i); }, [offset]);
   const span = (list: any[], a: string, b: string) => list.reduce((s, x) => s + ((x[b] || now) - x[a]), 0);
   const breakMs = span(t.breaks, 'start_at', 'end_at');

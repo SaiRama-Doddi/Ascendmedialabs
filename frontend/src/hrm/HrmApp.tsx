@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation, Link } from 'react-router-dom';
 import { hrm } from './api';
+import { onLive } from './live';
 import { FeedbackProvider, Skeleton } from './ui';
 import { LayoutDashboard, Users, Clock, Wallet, Megaphone, BarChart3, Settings as Cog } from 'lucide-react';
 import { StaffContext, Staff } from './admin/context';
@@ -57,6 +58,8 @@ export default function HrmApp() {
       reloadLookups();
     }).catch(e => (/log in/i.test(e.message) ? go(isAdmin ? '/admin/login' : '/employee', { replace: true }) : setError(e.message)));
   }, [isAdmin]);
+
+  useEffect(() => onLive(() => { hrm('/admin/org/lookups').then(setLookups).catch(() => {}); }), []);
 
   const can = (p: string) => !!who && (who.actor.permissions.includes('*') || who.actor.permissions.includes(p));
   const tabs = TABS.filter(t => can(t[2]));

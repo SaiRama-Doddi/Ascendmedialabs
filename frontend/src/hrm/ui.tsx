@@ -1,5 +1,6 @@
 // Building blocks shared by every HRM screen.
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, useRef } from 'react';
+import { onLive } from './live';
 import { Eye, EyeOff, X, Search, Download, FileSpreadsheet, FileText, Printer, ArrowUpDown, Inbox, AlertCircle, CheckCircle } from 'lucide-react';
 import { toExcel, toCsv, toPdf } from './exports';
 
@@ -43,6 +44,14 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
     return () => { live = false; };
   }, [...deps, version]);
   const reload = useCallback(() => setVersion(v => v + 1), []);
+  // someone else changed something: fetch again quietly. What is on screen stays if that fails.
+  const latest = useRef({ loader, round: 0 });
+  latest.current.loader = loader;
+  useEffect(() => { latest.current.round++; }, deps);
+  useEffect(() => onLive(() => {
+    const { round } = latest.current;
+    latest.current.loader().then(d => { if (latest.current.round === round) { setError(''); setData(d); } }).catch(() => {});
+  }), []);
   return { data, error, reload };
 }
 export const Load = <T,>({ state, children }: { state: ReturnType<typeof useLoad<T>>; children: (data: T) => React.ReactNode }) =>

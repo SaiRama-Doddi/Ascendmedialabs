@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LayoutGrid, List as ListIcon, Plus, Pencil, CreditCard } from 'lucide-react';
 import { hrm, upload, query, dmy, money, dateTime, today, CODE_NAMES, upTo } from '../api';
+import { onLive } from '../live';
 import { Button, Badge, Load, useLoad, useFeedback, card, Empty, Skeleton, ErrorBox, ExportButtons, DataTable, FormModal, Field, Values } from '../ui';
 import { useStaff } from './context';
 import EmployeeForm, { EditEmployee, personalFields, bankFields, salaryFields, salaryBody, useEmploymentFields, configFields, configBody, age } from './EmployeeForm';
@@ -24,6 +25,8 @@ const EmployeeList = () => {
   const [error, setError] = useState('');
   const [all, setAll] = useState<any[]>([]);
   const params = JSON.stringify(filter);
+  const [tick, setTick] = useState(0); // moves on when something changes on the server
+  useEffect(() => onLive(() => setTick(t => t + 1)), []);
 
   useEffect(() => {
     let live = true;
@@ -36,10 +39,10 @@ const EmployeeList = () => {
           const add = (r: any) => ({ ...r, today: status.get(r.id) || '-' });
           setData({ ...one, rows: one.rows.map(add) });
           setAll(every.rows.map(add));
-        }).catch(e => live && setError(e.message));
+        }).catch(e => live && !data && setError(e.message)); // a failed background refresh keeps the list
     }, 250);
     return () => { live = false; clearTimeout(timer); };
-  }, [params, page]);
+  }, [params, page, tick]);
 
   const change = (n: string, x: string) => { setFilter(f => ({ ...f, [n]: x })); setPage(1); };
   const Select = ({ name, label, list }: { name: string; label: string; list: (string | [number | string, string])[] }) => (

@@ -62,13 +62,13 @@ export const MyLeaves = ({ me }: { me: Me }) => {
       hrm('/me/leaves/preview', 'POST', request()).then(r => live && setCheck(r)).catch(e => live && setCheck({ error: e.message }));
     }
     return () => { live = false; };
-  }, [apply, v.leaveTypeId, v.from, v.to, v.half]);
+  }, [apply, v.leaveTypeId, v.from, v.to, v.half, state.data]);
   useEffect(() => {
     let live = true;
     setDated(null);
     if (apply && v.from) hrm(`/me/leaves?date=${v.from}`).then(r => live && setDated(r)).catch(() => {});
     return () => { live = false; };
-  }, [apply, v.from]);
+  }, [apply, v.from, state.data]);
   useEffect(() => { // shows changes made by HR when the employee comes back to this tab
     window.addEventListener('focus', state.reload);
     return () => window.removeEventListener('focus', state.reload);

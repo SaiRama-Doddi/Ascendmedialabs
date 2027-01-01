@@ -3,6 +3,7 @@ import { Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { hrm, dateTime } from './api';
 import { Button } from './ui';
+import { onLive } from './live';
 
 // api: '/me' for employees, '/admin/comms' for staff
 export default function NotificationBell({ api, base }: { api: string; base: string }) {
@@ -10,7 +11,7 @@ export default function NotificationBell({ api, base }: { api: string; base: str
   const [open, setOpen] = useState(false);
   const go = useNavigate();
   const load = () => hrm(`${api}/notifications`).then(setData).catch(() => {});
-  useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [api]);
+  useEffect(() => { load(); const t = setInterval(load, 60000); const off = onLive(load); return () => { clearInterval(t); off(); }; }, [api]);
   const read = (id?: number) => hrm(`${api}/notifications/read`, 'POST', { id }).then(load);
   return (
     <div className="relative">

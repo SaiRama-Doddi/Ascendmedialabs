@@ -18,6 +18,7 @@ import { runJobs } from './jobs.js';
 import { safe } from '../safe.js';
 import { q, one, route, fail, audit, json, isDate, istDate, atIst, datesBetween } from './util.js';
 import { loadContext, dayStatus } from './calendar.js';
+import { trackChanges, version } from './live.js';
 import { cropFor } from './idcards.js';
 
 const router = express.Router();
@@ -31,6 +32,8 @@ router.use((req, res, next) => {
 });
 router.use(safe(async (req, res, next) => { await ensureSchema(); next(); }));
 router.use(express.json({ limit: '1mb' }));
+router.get('/version', version); // a bare counter, so pages know when to fetch again
+router.use(trackChanges);
 
 router.use('/auth', employeeAuth);
 router.use('/public', publicRouter);

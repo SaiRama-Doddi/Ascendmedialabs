@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Home as HomeIcon, User, CreditCard, Clock, History, CalendarDays, Wallet, FileText, PartyPopper, FolderOpen, Megaphone, Bell, LogOut, Menu, X, Briefcase, Eye, EyeOff } from 'lucide-react';
 import { hrm } from '../api';
+import { onLive } from '../live';
 import { Button, FeedbackProvider, Skeleton } from '../ui';
 import NotificationBell from '../NotificationBell';
 import { LOGO } from '../../constants';
@@ -58,7 +59,8 @@ export default function Portal() {
     refresh();
     const timer = setInterval(refresh, 60000); // notices revoked or expired sessions
     window.addEventListener('focus', refresh);
-    return () => { clearInterval(timer); window.removeEventListener('focus', refresh); };
+    const off = onLive(refresh); // a changed name, role or disabled login applies at once
+    return () => { off(); clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, []);
   const logout = () => hrm('/auth/logout', 'POST', {}).finally(() => { setMe(null); go('/employee'); });
 
