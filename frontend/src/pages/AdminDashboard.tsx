@@ -8,6 +8,7 @@ import { Project, Brand, LOGO } from '../constants';
 import AdminSidebar, { PAGE_META } from '../components/admin/AdminSidebar';
 import AdminOverview from '../components/admin/AdminOverview';
 import ChangePassword from '../components/admin/ChangePassword';
+import ProjectStatus from '../components/admin/ProjectStatus';
 import '../admin.css';
 import { motion, AnimatePresence } from 'motion/react';
 import html2canvas from 'html2canvas';
@@ -94,7 +95,7 @@ const AdminDashboard = () => {
   // Bookkeeping and Ledger states
   const [clientProjects, setClientProjects] = useState<ClientProjectFinancial[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [accountSubTab, setAccountSubTab] = useState<'ledger' | 'expenses' | 'income' | 'invoice' | 'security'>('ledger');
+  const [accountSubTab, setAccountSubTab] = useState<'projects' | 'ledger' | 'expenses' | 'income' | 'invoice' | 'security'>('projects');
   const [incomeMode, setIncomeMode] = useState<'month' | 'range'>('month');
   const [incomeMonth, setIncomeMonth] = useState(new Date().toISOString().slice(0, 7));
   const [incomeFrom, setIncomeFrom] = useState('');
@@ -1774,6 +1775,7 @@ const AdminDashboard = () => {
                     {/* Sub navigation bar inside the Account Tab */}
                     <div className="admin-subtabs select-none no-print">
                       {[
+                        { id: 'projects', name: 'Projects' },
                         { id: 'ledger', name: 'Project Ledger' },
                         { id: 'expenses', name: 'Expenses' },
                         { id: 'income', name: 'Monthly Income' },
@@ -1796,6 +1798,14 @@ const AdminDashboard = () => {
                         </button>
                       ))}
                     </div>
+
+                    {accountSubTab === 'projects' && (
+                      <ProjectStatus
+                        projects={clientProjects}
+                        onView={(p) => { setViewingLedger(p); setShowViewLedgerModal(true); }}
+                        onPay={(p) => { populateLedgerForm(p); setEditingProject(p); setShowEditProjectModal(true); }}
+                      />
+                    )}
 
                     {/* SUB-TAB 1: PROJECT LEDGER */}
                     {accountSubTab === 'ledger' && (
