@@ -5,7 +5,7 @@ export const FAQS = [
   },
   {
     q: 'How long does it take to build a website?',
-    a: 'A typical business website is live in 1–3 weeks. Larger custom projects such as web apps or e-commerce stores take 4–8 weeks, depending on features and how quickly feedback comes in.',
+    a: 'A typical business website is live in 2–3 weeks. Larger custom projects such as web apps or e-commerce stores take 4–6 weeks, depending on features and how quickly feedback comes in.',
   },
   {
     q: 'How much does a website cost?',

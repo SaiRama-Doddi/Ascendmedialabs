@@ -71,8 +71,8 @@ const resolve = (pathname: string): Meta | null => {
     const s = SERVICE_DETAILS.find((x) => x.slug === svc[1]);
     if (s) {
       return {
-        title: `${s.navLabel} Services | ${BRAND}`,
-        description: clip(`${s.tagline} ${s.overview}`),
+        title: s.seoTitle ?? `${s.navLabel} Services | ${BRAND}`,
+        description: s.seoDescription ?? clip(`${s.tagline} ${s.overview}`),
       };
     }
   }
@@ -206,8 +206,7 @@ const pageLd = (pathname: string, url: string, title: string, description: strin
   if (svc) {
     const s = SERVICE_DETAILS.find((x) => x.slug === svc[1]);
     if (s) {
-      return {
-        '@context': 'https://schema.org',
+      const service = {
         '@type': 'Service',
         '@id': url + '#service',
         name: s.navLabel,
@@ -216,10 +215,29 @@ const pageLd = (pathname: string, url: string, title: string, description: strin
         description,
         provider: { '@id': ORG_ID },
         areaServed: AREAS,
-        ...(s.slug === 'web-development'
-          ? { offers: { '@type': 'Offer', priceCurrency: 'INR', price: '4995', description: 'Websites start from ₹4,995' } }
+        ...(s.packages
+          ? {
+              hasOfferCatalog: {
+                '@type': 'OfferCatalog',
+                name: s.packages.title,
+                itemListElement: s.packages.plans.map((p) => ({
+                  '@type': 'Offer',
+                  name: p.name,
+                  description: p.features.join(', '),
+                  // "Onwards" prices are a minimum; quoted plans carry no price
+                  ...(p.price && !p.onwards ? { price: String(p.price), priceCurrency: 'INR' } : {}),
+                  ...(p.price && p.onwards ? { priceSpecification: { '@type': 'PriceSpecification', minPrice: String(p.price), priceCurrency: 'INR' } } : {}),
+                })),
+              },
+            }
           : {}),
       };
+      // The questions are on the page, so they are described too
+      const faq = {
+        '@type': 'FAQPage',
+        mainEntity: s.faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+      };
+      return { '@context': 'https://schema.org', '@graph': [service, faq] };
     }
   }
   return null;

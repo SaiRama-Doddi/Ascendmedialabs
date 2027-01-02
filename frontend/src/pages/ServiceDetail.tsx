@@ -57,10 +57,10 @@ const ServiceDetail = () => {
               </Link>
             </motion.div>
             <motion.div variants={fadeUp} custom={1} initial="hidden" animate="show" className="mt-5 inline-flex items-center gap-2 rounded-full border border-maroon/20 bg-white/70 backdrop-blur px-4 py-1.5 text-xs font-semibold text-maroon">
-              <Sparkles size={14} /> {detail.navLabel}
+              <Sparkles size={14} /> {detail.eyebrow ?? detail.navLabel}
             </motion.div>
             <motion.h1 variants={fadeUp} custom={2} initial="hidden" animate="show" className="mt-5 text-4xl sm:text-5xl md:text-[3.4rem] font-semibold tracking-tight leading-[1.08] text-ink">
-              {base?.title}
+              {detail.h1 ?? base?.title}
             </motion.h1>
             <motion.p variants={fadeUp} custom={3} initial="hidden" animate="show" className="mt-5 text-lg md:text-xl text-maroon font-medium leading-snug max-w-2xl">
               {detail.tagline}
@@ -99,7 +99,7 @@ const ServiceDetail = () => {
       {/* Highlights */}
       <section className="bg-white">
         <div className="max-w-7xl mx-auto px-6 md:px-12 py-8 md:py-12">
-          <SectionHeader className="mb-6 md:mb-7" eyebrow="What you get" title={`Everything included in ${detail.navLabel}`} subtitle="A complete, end-to-end service handled by one experienced team." />
+          <SectionHeader className="mb-6 md:mb-7" eyebrow="What you get" title={`Everything included in ${detail.navLabel}`} subtitle={detail.highlightsSubtitle ?? 'A complete, end-to-end service handled by one experienced team.'} />
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {detail.highlights.map((h, i) => (
               <motion.div
@@ -150,10 +150,47 @@ const ServiceDetail = () => {
         </div>
       </section>
 
+      {detail.packages && (
+        <section className="bg-white">
+          <div className="max-w-7xl mx-auto px-6 md:px-12 py-8 md:py-12">
+            <SectionHeader className="mb-6 md:mb-7" eyebrow="Transparent pricing" title={detail.packages.title} subtitle={detail.packages.intro} />
+            <div className="grid gap-5 md:grid-cols-3">
+              {detail.packages.plans.map((p) => (
+                <div key={p.name} className={`flex flex-col rounded-[1.5rem] border p-7 ${p.popular ? 'border-maroon bg-[#FFF8F1] shadow-[0_24px_50px_-28px_rgba(180,95,82,0.55)]' : 'border-ink/10 bg-white'}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-lg font-semibold text-ink">{p.name}</h3>
+                    {p.popular && <span className="rounded-full bg-maroon px-3 py-1 text-[11px] font-semibold text-white">Popular</span>}
+                  </div>
+                  <p className="mt-4 text-4xl font-semibold text-ink">
+                    {p.price ? `₹${p.price.toLocaleString('en-IN')}` : 'Custom Quote'}
+                    {p.onwards && <span className="ml-2 text-sm font-medium text-ink/55">onwards</span>}
+                  </p>
+                  <ul className="mt-6 mb-7 grid gap-3">
+                    {p.features.map((f) => (
+                      <li key={f} className="flex items-start gap-3 text-sm md:text-[15px] text-ink/75">
+                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-maroon/10 text-maroon"><Check size={12} strokeWidth={3} /></span>
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link to="/contact" className={`mt-auto inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-colors ${p.popular ? 'bg-maroon text-white hover:bg-maroon/90' : 'border border-ink/15 text-ink hover:border-maroon hover:text-maroon'}`}>
+                    Get started <ArrowRight size={16} />
+                  </Link>
+                </div>
+              ))}
+            </div>
+            <p className="mt-6 text-center text-sm text-ink/65">
+              {detail.packages.note}{' '}
+              <Link to="/contact" className="font-semibold text-maroon hover:underline">Get a custom quote →</Link>
+            </p>
+          </div>
+        </section>
+      )}
+
       {/* Process */}
       <section className="bg-white">
         <div className="max-w-7xl mx-auto px-6 md:px-12 py-8 md:py-12">
-          <SectionHeader className="mb-6 md:mb-7" eyebrow="Our process" title="How we deliver your project" subtitle="Clear steps, regular updates, no surprises." />
+          <SectionHeader className="mb-6 md:mb-7" eyebrow="Our process" title="How we deliver your project" subtitle={detail.processSubtitle ?? 'Clear steps, regular updates, no surprises.'} />
           <div className="relative grid gap-5 md:grid-cols-2 lg:grid-cols-4">
             <motion.div aria-hidden className="hidden lg:block absolute left-0 right-0 top-[3.1rem] h-px origin-left bg-gradient-to-r from-maroon/50 via-maroon/30 to-transparent" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 1.4, ease: 'easeOut' }} />
             {detail.steps.map((s, i) => (
@@ -169,6 +206,49 @@ const ServiceDetail = () => {
           </div>
         </div>
       </section>
+
+      {detail.featured && (
+        <section className="bg-white">
+          <div className="max-w-7xl mx-auto px-6 md:px-12 pb-8 md:pb-12">
+            <SectionHeader className="mb-6 md:mb-7" eyebrow="Recent builds" title={detail.featured.title} subtitle={detail.featured.subtitle} />
+            <div className="grid gap-5 lg:grid-cols-12">
+              <article className="lg:col-span-8 rounded-[1.5rem] border border-ink/10 bg-[#FFF8F1] p-7 md:p-9">
+                <p className="text-xs uppercase tracking-[0.2em] font-semibold text-maroon">{detail.featured.kind}</p>
+                <h3 className="mt-3 text-2xl font-semibold text-ink">{detail.featured.name}</h3>
+                <p className="mt-3 text-sm md:text-[15px] leading-relaxed text-ink/65">{detail.featured.text}</p>
+                <Link to="/portfolio" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-maroon hover:underline">View Portfolio <ArrowRight size={16} /></Link>
+              </article>
+              <Link to="/portfolio" className="group lg:col-span-4 flex flex-col justify-between gap-8 rounded-[1.5rem] bg-[#131110] p-7 md:p-9 text-white">
+                <p className="text-2xl font-semibold leading-snug">See all 80+ projects</p>
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-maroon transition-transform group-hover:rotate-45"><ArrowUpRight size={20} /></span>
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {detail.serviceArea && (
+        <section className="bg-white">
+          <div className="max-w-7xl mx-auto px-6 md:px-12 pb-8 md:pb-12">
+            <div className="rounded-2xl border border-maroon/20 bg-[#FFF8F1] px-6 py-5">
+              <p className="text-xs uppercase tracking-[0.25em] font-semibold text-maroon">{detail.serviceArea.eyebrow}</p>
+              {detail.serviceArea.title && <h2 className="mt-2 text-xl md:text-2xl font-semibold text-ink">{detail.serviceArea.title}</h2>}
+              <p className="mt-2 text-sm leading-relaxed text-ink/70">{detail.serviceArea.text}</p>
+              {detail.serviceArea.cities && (
+                <div className="mt-4 grid gap-3 md:grid-cols-3">
+                  {detail.serviceArea.cities.map((c) => (
+                    <div key={c.city} className="rounded-xl border border-ink/10 bg-white p-4">
+                      <p className="text-[11px] uppercase tracking-[0.18em] font-semibold text-maroon">{c.state}</p>
+                      <h3 className="mt-1 text-base font-semibold text-ink">{c.city}</h3>
+                      <p className="mt-1.5 text-sm leading-relaxed text-ink/65">{c.text}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* FAQ */}
       <section className="bg-cream">
@@ -213,7 +293,7 @@ const ServiceDetail = () => {
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#FFF8F1] text-maroon transition-colors group-hover:bg-maroon group-hover:text-white"><OIcon size={22} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] font-semibold text-ink">{o.navLabel}</span>
-                    <span className="block text-sm text-ink/55 truncate">{o.navHint}</span>
+                    <span className="block text-sm text-ink/55 leading-snug">{o.crossHint ?? o.navHint}</span>
                   </span>
                   <ArrowUpRight size={18} className="text-ink/40 transition-all group-hover:text-maroon group-hover:rotate-45" />
                 </Link>
@@ -231,10 +311,10 @@ const ServiceDetail = () => {
             <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-8">
               <div className="max-w-2xl">
                 <h2 className="text-2xl md:text-4xl font-semibold leading-tight">Ready to start with {detail.navLabel}?</h2>
-                <p className="mt-3 text-sm md:text-base text-white/70 leading-relaxed">Tell us about your project and get a clear plan, timeline and quote.</p>
+                <p className="mt-3 text-sm md:text-base text-white/70 leading-relaxed">{detail.ctaText ?? 'Tell us about your project and get a clear plan, timeline and quote.'}</p>
               </div>
               <Link to="/contact" className="group inline-flex shrink-0 items-center gap-2 self-start rounded-full bg-gradient-to-r from-[#C9695A] to-[#8F473C] px-7 py-3.5 text-sm font-semibold text-white">
-                Enquiry now <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+                Enquire now <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
               </Link>
             </div>
           </div>
